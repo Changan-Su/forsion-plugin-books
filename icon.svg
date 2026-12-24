@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256" role="img" aria-labelledby="title">
-  <title id="title">电子书阅读 Ebook Reader</title>
-  <defs><linearGradient id="tile" x1="28" y1="12" x2="222" y2="252" gradientUnits="userSpaceOnUse"><stop stop-color="#3d5a4f"/><stop offset="1" stop-color="#253a33"/></linearGradient></defs>
+  <title id="title">电子书阅读 Ebook Reader — Turning page</title>
+  <defs><linearGradient id="tile" x1="28" y1="12" x2="222" y2="252" gradientUnits="userSpaceOnUse"><stop stop-color="#4c4468"/><stop offset="1" stop-color="#2b2740"/></linearGradient></defs>
   <rect x="4" y="4" width="248" height="248" rx="58" fill="url(#tile)"/>
-  <path d="M128 76c-18-14-44-18-74-16a8 8 0 0 0-8 8v110a8 8 0 0 0 8 8c30-2 56 2 74 16z" fill="#f4eee2"/>
-  <path d="M128 76c18-14 44-18 74-16a8 8 0 0 1 8 8v110a8 8 0 0 1-8 8c-30-2-56 2-74 16z" fill="#e2d8c4"/>
-  <g fill="none" stroke="#253a33" stroke-width="7" stroke-linecap="round" opacity=".55"><path d="M66 88c16 0 30 2 42 8M66 138c16 0 30 2 42 8M190 88c-16 0-30 2-42 8M190 113c-16 0-30 2-42 8M190 138c-16 0-30 2-42 8"/></g>
-  <path d="M64 113c17 0 32 2 45 8" fill="none" stroke="#e8b93c" stroke-width="15" stroke-linecap="round"/>
+  <path d="M200 109v89a16 16 0 0 1-16 16H101z" fill="#e8b93c"/>
+  <path d="M72 42h112a16 16 0 0 1 16 16v52L102 214H72a16 16 0 0 1-16-16V58a16 16 0 0 1 16-16z" fill="#f4eee2"/>
+  <path d="M200 110L102 214C110 184 110 156 98 126C130 134 168 130 200 110z" fill="#cdbfa4"/>
+  <path d="M82 78h92M82 104h46" fill="none" stroke="#4c4468" stroke-width="11" stroke-linecap="round"/>
 </svg>
