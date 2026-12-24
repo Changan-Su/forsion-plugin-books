@@ -16,8 +16,9 @@ const enc = (s) => new TextEncoder().encode(s), dec = (b) => new TextDecoder().d
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex')
 /** 真的按版本核对的假宿主。before(path) 在每次提交前跑，用来模拟别人抢先写了一版。 */
 const host = (files = {}) => {
-  const fs = new Map(Object.entries(files).map(([k, v]) => [k, typeof v === 'string' ? enc(v) : v])), h = { fs, writes: 0, bad: {}, before: null, text: (p) => fs.has(p) ? dec(fs.get(p)) : null, put: (p, s) => fs.set(p, enc(s)) }
+  const fs = new Map(Object.entries(files).map(([k, v]) => [k, typeof v === 'string' ? enc(v) : v])), h = { root: '/v', fs, writes: 0, bad: {}, before: null, text: (p) => fs.has(p) ? dec(fs.get(p)) : null, put: (p, s) => fs.set(p, enc(s)) }
   h.app = {
+    vaultRoot: () => h.root,
     readVersioned: async (p) => h.bad[p] ? { ok: false, reason: h.bad[p] } : fs.has(p) ? { ok: true, bytes: fs.get(p), version: sha(fs.get(p)), docId: 'x' } : { ok: false, reason: 'missing' },
     commitBytes: async (p, b, o) => { await h.before?.(p); const v = fs.has(p) ? sha(fs.get(p)) : null; if (v !== o.expected) return { ok: false, reason: 'version-mismatch', current: v }; fs.set(p, new Uint8Array(b)); h.writes++; return { ok: true, version: sha(b) } },
   }
@@ -121,7 +122,7 @@ await T('同名的 .md 是用户自己的：换个名字，不碰它', async () 
 const R = M.store.recordPath('P/a.epub'), mark = (id) => ({ id, sec: 's', start: 0, end: 1, text: '字', color: 'yellow', chapter: '', at: 1 })
 await T('没有记录 = 新书；写进书旁边的隐藏文件', async () => { const h = host(); assert.equal(R, 'P/.a.epub.book.json'); assert.equal(await M.store.loadState(h.app, 'P/a.epub'), null); await M.store.updateState(h.app, 'P/a.epub', (s) => { s.marks.push(mark('1')) }); assert.equal(JSON.parse(h.text(R)).marks.length, 1) })
 await T('读失败、半截、空文件、形状不对、新版本：都不写', async () => {
-  for (const [raw, c] of [['{"v":1,"marks":[', 'unreadable'], ['', 'unreadable'], ['[]', 'unreadable'], ['{"v":1,"status":"reading","marks":[{"id":1}]}', 'unreadable'], ['{"v":1,"status":"reading"}', 'unreadable'], ['{"v":2,"marks":[]}', 'newer']]) {
+  for (const [raw, c] of [['{"v":1,"marks":[', 'unreadable'], ['', 'unreadable'], ['[]', 'unreadable'], ['{"v":1,"status":"reading","marks":[{"id":1}]}', 'unreadable'], ['{"v":1,"status":"reading"}', 'unreadable'], ['{"v":2,"marks":[]}', 'newer'], ...[{ start: -1 }, { start: 5, end: 2 }, { start: 0.5 }, { color: 'pink' }, { chapter: 3 }, { note: 7 }].map((x) => [JSON.stringify({ v: 1, status: 'reading', marks: [{ ...mark('1'), ...x }] }), 'unreadable']), ...['a.txt', '../a.md', 7].map((note) => [JSON.stringify({ v: 1, status: 'reading', note, marks: [] }), 'unreadable'])]) {
     const h = host({ [R]: raw }); await assert.rejects(M.store.updateState(h.app, 'P/a.epub', (s) => { s.marks.push(mark('1')) }), (e) => e.code === c, raw); assert.equal(h.text(R), raw); assert.equal(h.writes, 0)
   }
   const h = host({ [R]: '{"v":1,"status":"done","marks":[]}' }); h.bad[R] = 'unreadable'; await assert.rejects(M.store.updateState(h.app, 'P/a.epub', () => {})); assert.equal(h.writes, 0)
@@ -131,4 +132,14 @@ await T('另一个窗口同时划线：两条都在，不认识的字段留着',
   h.before = () => { if (k++ === 0) { const j = JSON.parse(h.text(R)); j.marks.push(mark('other')); h.put(R, JSON.stringify(j)) } }
   await Promise.all(['1', '2', '3'].map((id) => M.store.updateState(h.app, 'P/a.epub', (s) => { s.marks.push(mark(id)) }))); const j = JSON.parse(h.text(R)); assert.deepEqual(j.marks.map((m) => m.id).sort(), ['0', '1', '2', '3', 'other']); assert.deepEqual(j.future, { x: 1 })
 })
+await T('写进去后别处又写了一版（verify-failed）：重读再套，不重复不丢', async () => {
+  const h = host(); const real = h.app.commitBytes; let k = 0
+  h.app.commitBytes = async (...a) => { const r = await real(...a); return r.ok && k++ === 0 ? { ok: false, reason: 'verify-failed' } : r }
+  await M.store.updateState(h.app, 'P/a.epub', (s) => { if (!s.marks.some((m) => m.id === '1')) s.marks.push(mark('1')) }); assert.equal(JSON.parse(h.text(R)).marks.length, 1)
+})
+await T('写到一半换了智库：不写进新库的同名文件', async () => {
+  const h = host({ 'a.md': '新库的' }); h.app.readVersioned = ((f) => async (p) => { const r = await f(p); h.root = '/w'; return r })(h.app.readVersioned)
+  assert.equal((await M.note.writeEntry(h.app, 'a.md', E('第一章', '新'), order)).ok, false); h.root = '/v'; await assert.rejects(M.store.updateState(h.app, 'P/a.epub', () => {})); assert.equal(h.writes, 0)
+})
+await T('短句落在别的划线里不算同一条', () => { const t = add('', E('第一章', '今天天气很好')); assert.ok(add(t, E('第一章', '今天')).includes('> 今天\n') || add(t, E('第一章', '今天')).endsWith('> 今天')) })
 console.log(`${n - bad}/${n} 通过`); process.exit(bad ? 1 : 0)

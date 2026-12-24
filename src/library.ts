@@ -3,7 +3,7 @@ import { baseTitle, kindOf, openBook, TXT_SUFFIX, type OpenBook } from './book'
 import { BookError } from './epub'
 import { decodeText } from './txt'
 import { t } from './i18n'
-import { loadState, StoreError, updateState, type BookState, type Status } from './store'
+import { loadState, recordPath, StoreError, updateState, type BookState, type Status } from './store'
 import type { Layer, VaultEvent } from './host'
 
 export interface Pos { sec: string; off: number; pct: number; at: number; chapter?: string }
@@ -18,9 +18,12 @@ export const changed = (): void => { for (const f of [...listeners]) { try { f()
 export const usable = (): boolean => !!ctx.app.vaultRoot() && (ctx.app.vaultKind ?? 'local') === 'local' && !!ctx.app.commitBytes && !!ctx.app.readVersioned && !!ctx.storage
 const layer = (): Layer | null => ctx.storage?.vault() ?? null
 
-/** 本机的小账本（读到哪、封面缓存）。读失败和「没有」分开：读失败时这次运行里只在内存里记，不写回去盖掉原来的。 */
+/** 本机的小账本（读到哪、封面缓存）。读失败和「没有」分开：读失败时这次运行里只在内存里记，不写回去盖掉原来的。
+ *  几个窗口共用一个文件：存的时候重读一遍，只套上自己改过的那几项。 */
 class Ledger<T extends object> {
   private data: Record<string, T> = {}
+  private dirty = new Set<string>()
+  private saving: Promise<void> = Promise.resolve()
   private root: string | null = null
   private writable = false
   private timer = 0
@@ -28,31 +31,45 @@ class Ledger<T extends object> {
   constructor(private readonly file: string) {}
   async load(): Promise<Record<string, T>> {
     const root = ctx.app.vaultRoot()
-    if (this.root !== root) { this.root = root; this.data = {}; this.writable = false; this.loading = null }
+    if (this.root !== root) { clearTimeout(this.timer); this.root = root; this.data = {}; this.dirty.clear(); this.writable = false; this.loading = null }
     this.loading ??= (async () => {
       const l = layer()
       if (!l) { this.loading = null; return }
       try {
-        const raw = await l.readText(this.file)
-        const j = raw == null ? {} : JSON.parse(raw)
-        if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('shape')
-        this.data = { ...j, ...this.data }
+        const j = await this.disk(l)
+        if (this.root !== root) return // 读的时候换了智库
+        for (const k of this.dirty) { if (this.data[k]) j[k] = this.data[k]; else delete j[k] }
+        this.data = j
         this.writable = true
       } catch (e) { console.warn('[books] local record unreadable, kept as is:', this.file, e) }
     })()
     await this.loading
     return this.data
   }
+  private async disk(l: Layer): Promise<Record<string, T>> {
+    const raw = await l.readText(this.file), j = raw == null ? {} : JSON.parse(raw)
+    if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('shape')
+    return j as Record<string, T>
+  }
   get(k: string): T | undefined { return this.data[k] }
   set(k: string, v: T | undefined): void {
     if (v) this.data[k] = v; else delete this.data[k]
+    this.dirty.add(k)
     clearTimeout(this.timer)
     this.timer = window.setTimeout(() => void this.flush(), 400)
   }
-  async flush(): Promise<void> {
+  flush(): Promise<void> {
     clearTimeout(this.timer)
-    if (!this.writable || this.root !== ctx.app.vaultRoot()) return
-    await layer()?.write(this.file, JSON.stringify(this.data)).catch((e) => console.warn('[books] local record not saved', e))
+    return this.saving = this.saving.then(() => this.store()).catch((e) => console.warn('[books] local record not saved', e))
+  }
+  private async store(): Promise<void> {
+    const l = layer(), root = this.root
+    if (!l || !this.writable || !this.dirty.size || root !== ctx.app.vaultRoot()) return
+    const j = await this.disk(l), mine = [...this.dirty]
+    if (this.root !== root || root !== ctx.app.vaultRoot()) return
+    for (const k of mine) { if (this.data[k]) j[k] = this.data[k]; else delete j[k] }
+    this.dirty.clear()
+    try { await l.write(this.file, JSON.stringify(j)) } catch (e) { if (this.root === root) for (const k of mine) this.dirty.add(k); throw e }
   }
   move(from: string, to: string): void {
     for (const k of Object.keys(this.data)) if (k === from || k.startsWith(from + '/')) { this.set(to + k.slice(from.length), this.data[k]); this.set(k, undefined) }
@@ -122,6 +139,7 @@ async function makeMeta(path: string, size: number, mtime: number, given?: Uint8
 }
 
 const blobs = new Map<string, string>()
+export function resetCovers(): void { blobs.forEach((u) => URL.revokeObjectURL(u)); blobs.clear() }
 async function coverUrl(file: string | undefined): Promise<string | null> {
   const l = layer()
   if (!file || !l) return null
@@ -138,6 +156,7 @@ async function coverUrl(file: string | undefined): Promise<string | null> {
 
 export async function listBooks(onMeta?: () => void): Promise<{ on: Item[]; off: Item[] }> {
   if (!usable()) return { on: [], off: [] }
+  const vault = ctx.app.vaultRoot()
   const root = ctx.app.workFolder() + '/'
   await Promise.all([positions.load(), metas.load()])
   const paths = (await ctx.app.listFiles()).filter((p) => p.startsWith(root) && kindOf(p))
@@ -150,6 +169,7 @@ export async function listBooks(onMeta?: () => void): Promise<{ on: Item[]; off:
     try { state = await loadState(ctx.app, path) } catch (e) { stateError = e instanceof StoreError ? e.code : 'unreadable' }
     return { path, kind: kindOf(path)!, title: m?.title ?? baseTitle(path), author: m?.author ?? '', cover: await coverUrl(m?.cover), size, state: state ?? { v: 1, status: 'want', added: st?.mtime ?? 0, marks: [] }, stateError, pos: positions.get(path) }
   }))
+  if (ctx.app.vaultRoot() !== vault) return { on: [], off: [] }
   return { on: items.filter((i) => !i.state.off), off: items.filter((i) => i.state.off) }
 }
 
@@ -157,6 +177,7 @@ export const setStatus = (path: string, status: Status): Promise<unknown> => upd
 export const setOff = (path: string, off: boolean): Promise<unknown> => updateState(ctx.app, path, (s) => { if (off) s.off = true; else delete s.off }).then(changed)
 
 const safeName = (s: string): string => s.normalize('NFC').replace(/[\\/:*?"<>|#^[\]\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 80).trim() || 'book'
+const digest = async (b: Uint8Array): Promise<string> => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b as BufferSource))].map((x) => x.toString(16).padStart(2, '0')).join('')
 const same = (a: Uint8Array, b: Uint8Array): boolean => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true }
 
 export type AddResult = { path: string; title: string; what: 'added' | 'again' | 'back'; size: number } | { error: string }
@@ -165,6 +186,9 @@ export async function addFile(f: File): Promise<AddResult> {
   const name = f.name, short = name.replace(/\.[^.]+$/, '')
   const ext = /\.(epub|txt|pdf)$/i.exec(name)?.[1].toLowerCase()
   if (!ext) return { error: t(/\.(mobi|azw\d?|kfx|prc)$/i.test(name) ? 'errMobi' : 'errType', { t: short }) }
+  const most = ext === 'txt' ? 50 : 500
+  if (f.size > most * 1048576) return { error: t('errHuge', { t: short, n: most }) }
+  const root = ctx.app.vaultRoot()
   let bytes: Uint8Array
   try { bytes = new Uint8Array(await f.arrayBuffer()) } catch { return { error: t('errRead', { t: short }) } }
   const suffix = ext === 'txt' ? TXT_SUFFIX : '.' + ext
@@ -188,11 +212,16 @@ export async function addFile(f: File): Promise<AddResult> {
       if (off) await setOff(p, false)
       return { path: p, title, what: off ? 'back' : 'again', size: bytes.length }
     }
+    const sum = await digest(bytes)
     for (let n = 1; n < 200; n++) {
       const path = `${folder}/${base}${n > 1 ? ` ${n}` : ''}${suffix}`
+      if (ctx.app.vaultRoot() !== root) throw new Error('vault changed')
+      // 文件删了、记录还在：同一本书加回来就接着用，别的书换个名字，不接手它的划线。
+      const left = await loadState(ctx.app, path).catch(() => ({ hash: 'unreadable' }) as Partial<BookState>)
+      if (left && left.hash !== sum) continue
       const w = await ctx.app.commitBytes(path, bytes, { expected: null })
       if (!w.ok) { if (w.reason === 'version-mismatch') continue; throw new Error(w.reason) }
-      await updateState(ctx.app, path, (s) => { s.added = Date.now(); delete s.off })
+      await updateState(ctx.app, path, (s) => { s.added = Date.now(); s.hash = sum; delete s.off })
       const st = await ctx.app.stat(path).catch(() => null)
       await metas.load()
       await makeMeta(path, st?.size ?? bytes.length, st?.mtime ?? 0, bytes)
@@ -200,17 +229,19 @@ export async function addFile(f: File): Promise<AddResult> {
       return { path, title, what: 'added', size: bytes.length }
     }
     throw new Error('name')
-  } catch (e) { return { error: t('errSave', { t: title, e: e instanceof Error ? e.message : String(e) }) } }
+  } catch (e) { console.warn('[books] add', e); return { error: t('errSave', { t: title }) } }
 }
 
 /** 书在 Forsion 里改了名：旁边的记录跟过去（复制，旧的那份留着，不删用户的数据），本机的进度也跟过去。 */
 export async function follow(events: VaultEvent[]): Promise<void> {
   for (const e of events) {
-    if (e.type !== 'rename' || !e.from || !e.path) continue
+    if (e.kind !== 'rename' || !e.from || !e.path) continue
     await Promise.all([positions.load(), metas.load()])
     positions.move(e.from, e.path); metas.move(e.from, e.path)
     if (e.folder || !kindOf(e.path)) continue
-    const old = await loadState(ctx.app, e.from).catch(() => null)
-    if (old) await updateState(ctx.app, e.path, (s) => { if (s.marks.length) return false; Object.assign(s, old); return undefined }).catch((x) => console.warn('[books] record did not follow the rename', x))
+    // 原样拷过去：读不懂的记录也照拷，新名字下照样报「读不出来」，不变成一本没有划线的新书。新位置已有记录就不动它。
+    const old = await ctx.app.readVersioned(recordPath(e.from))
+    if (old.ok) await ctx.app.commitBytes(recordPath(e.path), old.bytes, { expected: null })
+    else if (old.reason !== 'missing') { console.warn('[books] record did not follow the rename', old.reason); ctx.notify?.(t('recLost', { t: baseTitle(e.path) }), { level: 'warning' }) }
   }
 }

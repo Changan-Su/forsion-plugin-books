@@ -16,6 +16,14 @@ const COLOR_KEYS: Color[] = ['yellow', 'red', 'green', 'blue']
 const idle = (): Promise<void> => new Promise((done) => setTimeout(done, 12))
 const noteName = (s: string): string => s.replace(/[\\/:*?"<>|#^[\]]+/g, ' ').replace(/\s+/g, ' ').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 80) || 'book'
 
+/** 同一本书的笔记一条一条写，开了两个标签页也排在一起：不然两边都以为还没有笔记，各建一篇。 */
+const lines = new Map<string, Promise<void>>()
+function inLine(path: string, run: () => Promise<void>): Promise<void> {
+  const p = (lines.get(path) ?? Promise.resolve()).catch(() => {}).then(run)
+  lines.set(path, p)
+  return p
+}
+
 export class Reader {
   book: OpenBook | null = null
   state: BookState = newState()
@@ -34,9 +42,12 @@ export class Reader {
   private anchor = 0
   private back: { section: number; offset: number }[] = []
   private flipped = false
+  /** 打开时的智库。换了库以后同一个路径是别的文件，记录、位置、笔记都不再写。 */
+  private readonly vault = ctx.app.vaultRoot()
+  /** 章节键认不出来、或原处找不到原文的划线，实际落在第几节。 */
+  private readonly homes = new Map<string, number>()
   private focused = false
   private dead = false
-  private notes: Promise<unknown> = Promise.resolve()
   private offs: (() => void)[] = []
   private saveTimer = 0
   private wheel = { sum: 0, at: 0 }
@@ -87,7 +98,7 @@ export class Reader {
       if (fromShelf.delete(this.path)) { ctx.openView('toc', { location: 'left' }); ctx.openView('marks', { location: 'right' }) }
       this.root.focus({ preventScroll: true })
       this.savePos()
-      void this.countPages()
+      void this.countPages().then(() => this.rehome())
       void this.catchUp()
     } catch (e) {
       if (this.dead) return
@@ -105,7 +116,8 @@ export class Reader {
     this.notice.hidden = !this.recordError
     if (this.recordError) this.notice.replaceChildren(icon('warning', 14), h('span', {}, t(this.recordError === 'newer' ? 'recNewer' : 'recBad')), button('btn ghost sm', t('retry'), () => void this.readRecord().then(() => { this.setTools(); this.paint(); session.ping() }), t('retry')))
   }
-  private get canMark(): boolean { return usable() && !this.recordError }
+  private get here(): boolean { return ctx.app.vaultRoot() === this.vault }
+  private get canMark(): boolean { return this.here && usable() && !this.recordError }
 
   // ── 版面 ───────────────────────────────────────────────────────────────
   private fit(): boolean {
@@ -205,7 +217,7 @@ export class Reader {
   private savePos(): void {
     clearTimeout(this.saveTimer)
     const b = this.book, p = this.page
-    if (!b || !p?.doc) return
+    if (!b || !p?.doc || !this.here) return
     positions.set(this.path, { sec: b.key(p.section), off: this.anchor, pct: this.percent, at: Date.now(), chapter: this.chapterTitle() })
     this.saveTimer = window.setTimeout(changed, 900)
   }
@@ -328,11 +340,32 @@ export class Reader {
     ] })
   }
   private unselect(): void { this.page?.doc?.getSelection()?.removeAllRanges(); this.bar?.hide() }
+  sectionOf(m: Mark): number { return this.homes.get(m.id) ?? this.book?.find(m.sec) ?? -1 }
+  /** 书换了版本：原来那一节没了、或那一节里没有这句话，就到全书里找一遍。前文也对得上的优先；太短的字没有前文作证就不认。 */
+  private async rehome(only?: Mark): Promise<void> {
+    const b = this.book
+    if (!b) return
+    let moved = false
+    for (const m of only ? [only] : this.state.marks) {
+      const s = b.find(m.sec)
+      if (this.homes.has(m.id) || (s >= 0 && locate(b.text(s), m))) continue
+      const tail = (m.before ?? '').slice(-8)
+      let far = -1
+      for (let i = 0; i < b.count; i++) {
+        const text = b.text(i)
+        if (tail && text.includes(tail + m.text)) { far = i; break }
+        if (far < 0 && m.text.length >= 8 && text.includes(m.text)) far = i
+        if (i % 8 === 7) { await idle(); if (this.dead) return }
+      }
+      if (far >= 0) { this.homes.set(m.id, far); moved = true }
+    }
+    if (moved && !this.dead) { this.paint(); session.ping() }
+  }
   /** 这一章里找得到原文的划线。 */
   private placed(): { mark: Mark; start: number; end: number }[] {
     const p = this.page, b = this.book
     if (!p?.doc || !b) return []
-    return this.state.marks.filter((m) => b.find(m.sec) === p.section).flatMap((mark) => { const r = locate(p.text, mark); return r ? [{ mark, ...r }] : [] })
+    return this.state.marks.filter((m) => this.sectionOf(m) === p.section).flatMap((mark) => { const r = locate(p.text, mark); return r ? [{ mark, ...r }] : [] })
   }
   private paint(): void {
     const all = this.placed()
@@ -355,11 +388,11 @@ export class Reader {
       if (!old) { s.marks.push(mark); return }
       id = old.id; old.color = color; if (note) old.note = note
     })
-    if (ok) this.toNote(id)
+    if (ok) void this.toNote(id)
     return ok
   }
   editMark(id: string, patch: { color?: Color; note?: string }): Promise<boolean> {
-    return this.save((s) => { const m = s.marks.find((x) => x.id === id); if (!m) return false; if (patch.color) m.color = patch.color; if (patch.note != null) { if (patch.note) m.note = patch.note; else delete m.note } }).then((ok) => { if (ok && patch.note) this.toNote(id); return ok })
+    return this.save((s) => { const m = s.marks.find((x) => x.id === id); if (!m) return false; if (patch.color) m.color = patch.color; if (patch.note != null) { if (patch.note) m.note = patch.note; else delete m.note } }).then((ok) => { if (ok && patch.note) void this.toNote(id); return ok })
   }
   removeMark(id: string): Promise<boolean> { return this.save((s) => { s.marks = s.marks.filter((m) => m.id !== id) }) }
   markMenu(m: Mark, x: number, y: number): void {
@@ -385,29 +418,36 @@ export class Reader {
     })
   }
   gotoMark(m: Mark): void {
-    const s = this.book?.find(m.sec) ?? -1
+    void this.toMark(m)
+  }
+  private async toMark(m: Mark): Promise<void> {
+    await this.rehome(m)
+    const s = this.sectionOf(m)
     if (s < 0) { ctx.notify?.(t('lostMark'), { level: 'info', key: 'lost' }); return }
-    void this.jump(s, m.start).then(() => { const r = locate(this.page!.text, m); if (!r) { ctx.notify?.(t('lostMark'), { level: 'info', key: 'lost' }); return } this.page!.show(r.start); this.anchor = r.start; this.after(true); this.flash(r); this.root.focus({ preventScroll: true }) })
+    await this.jump(s, m.start).then(() => { if (this.dead || !this.page?.doc) return; const r = locate(this.page!.text, m); if (!r) { ctx.notify?.(t('lostMark'), { level: 'info', key: 'lost' }); return } this.page!.show(r.start); this.anchor = r.start; this.after(true); this.flash(r); this.root.focus({ preventScroll: true }) })
   }
   private flash(r: { start: number; end: number }): void { const p = this.page!; p.paint('flash', [r]); setTimeout(() => { if (!this.dead) p.paint('flash', []) }, 900) }
 
   // ── 写进笔记 ───────────────────────────────────────────────────────────
   /** 一条一条排队写。写成了才在记录里记下，中途断了下次打开再补（笔记里已有同一条就不重复加）。 */
-  private toNote(id: string): void { this.notes = this.notes.catch(() => {}).then(() => this.writeNote(id)).catch((e) => { console.warn('[books] note', e); ctx.notify?.(t('noteFail'), { level: 'warning', key: 'note' }) }) }
+  private toNote(id: string, fresh = false): Promise<void> { return inLine(this.path, () => this.writeNote(id, fresh)).catch((e) => { console.warn('[books] note', e); ctx.notify?.(t('noteFail'), { level: 'warning', key: 'note' }) }) }
   private async writeNote(id: string, fresh = false): Promise<void> {
+    // 别的标签页可能刚建好笔记，或笔记刚改了名：先看最新的记录。
+    if (!this.here) return
+    this.state = await loadState(ctx.app, this.path) ?? this.state
     const m = this.state.marks.find((x) => x.id === id), b = this.book
     if (!m || !b || m.noted === (m.note ?? '')) return
     if (!this.state.note || fresh) {
       const head = b.author ? (/[\u3400-\u9fff]/.test(b.title) ? `${b.author}《${b.title}》\n` : `${b.title}, ${b.author}\n`) : ''
       const made = await createNote(ctx.app, ctx.app.workFolder(), noteName(b.title), head)
-      this.state = await updateState(ctx.app, this.path, (s) => { s.note = made })
+      this.state = await updateState(ctx.app, this.path, (s) => { if (s.note && !fresh) return false; s.note = made; return undefined })
     }
     const order = b.toc.map((e) => tidy(e.title))
     const r = await writeEntry(ctx.app, this.state.note!, { chapter: m.chapter, quote: m.text, thought: m.note }, order)
     if (r.ok) { this.state = await updateState(ctx.app, this.path, (s) => { const x = s.marks.find((k) => k.id === id); if (!x) return false; x.noted = m.note ?? '' }); session.ping(); return }
     if (r.reason === 'missing') {
       // 用户可能把笔记移走或删掉了：不悄悄另建一篇，问一声。
-      ctx.notify?.(t('noteGone', { t: b.title }), { level: 'warning', key: 'note-gone', action: { label: t('noteNew'), run: () => { this.notes = this.notes.then(() => this.writeNote(id, true)).then(() => this.catchUp()).catch((e) => console.warn('[books] note', e)) } } })
+      ctx.notify?.(t('noteGone', { t: b.title }), { level: 'warning', key: 'note-gone', action: { label: t('noteNew'), run: () => { void this.toNote(id, true).then(() => this.catchUp()) } } })
       return
     }
     ctx.notify?.(t('noteFail'), { level: 'warning', key: 'note' })
@@ -417,7 +457,7 @@ export class Reader {
     const left = this.state.marks.filter((m) => m.noted !== (m.note ?? '') && !(m.noted != null && !m.note))
     if (!left.length) return
     if (this.state.note && !(await ctx.app.stat(this.state.note).catch(() => null))) return
-    for (const m of left) this.toNote(m.id)
+    for (const m of left) void this.toNote(m.id)
   }
   openNote(): void { if (this.state.note) ctx.app.openNote(this.state.note, { newTab: true }); else ctx.notify?.(t('noNote'), { level: 'info', key: 'no-note' }) }
 

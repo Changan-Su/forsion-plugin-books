@@ -11,6 +11,7 @@ const REPO = path.join(__dirname, '..'), RAW = path.join(REPO, '.raw'), MODE = p
 const { open } = require(path.join(REPO, '../../.claude/skills/forsion-demo/scripts/shoot-lib.cjs'))
 fs.mkdirSync(RAW, { recursive: true })
 const LOG = path.join(RAW, `ui-${MODE}.txt`); fs.writeFileSync(LOG, '')
+const TITLE = '.amx-title-input:visible'
 const DONE = Symbol('done')
 let bad = 0, S = null
 const say = (l) => { fs.appendFileSync(LOG, l + '\n'); console.log(l) }
@@ -77,7 +78,13 @@ const pdf = () => { const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Page
       await win.locator('.dv-tab', { hasText: '朝花夕拾' }).first().click(); await win.waitForSelector('.bk-num'); await s.sleep(120)
       const q2 = await span(id, 24, 34); await mouse(...q2); await s.sleep(250); const two = await win.evaluate(`(() => { ${frame} return d.getSelection().toString() })()`); await win.getByRole('button', { name: /绿/ }).first().click()
       ok('刚打的字和新划线都在盘上', await until(() => { const x = fs.readFileSync(note, 'utf8'); return two && x.includes('我刚写的一句') && x.includes('> ' + two) && x.includes('> ' + picked) }), fs.readFileSync(note, 'utf8')); await s.sleep(2500)
-      const disk = fs.readFileSync(note, 'utf8'); ok('过一会儿也没被编辑器写回去盖掉', disk.includes('我刚写的一句') && disk.includes('> ' + two), disk); throw DONE
+      const disk = fs.readFileSync(note, 'utf8'); ok('过一会儿也没被编辑器写回去盖掉', disk.includes('我刚写的一句') && disk.includes('> ' + two), disk)
+      // 在笔记里改标题 = 改文件名：真宿主的改名事件要跟得上
+      await win.locator('.dv-tab', { hasText: '朝花夕拾' }).nth(1).click(); await s.sleep(400); const title = win.locator(TITLE).last(); await title.click(); await win.keyboard.press('Meta+a'); await win.keyboard.type('读书笔记'); await win.keyboard.press('Enter')
+      const moved = P('读书笔记.md'), found = await until(() => fs.existsSync(moved)); ok('笔记改了名', found, fs.readdirSync(P('')))
+      await until(() => JSON.parse(fs.readFileSync(P('.朝花夕拾.epub.book.json'), 'utf8')).note.endsWith('读书笔记.md')); ok('书的记录跟到新名字', JSON.parse(fs.readFileSync(P('.朝花夕拾.epub.book.json'), 'utf8')).note === 'Plugins/books/读书笔记.md', JSON.parse(fs.readFileSync(P('.朝花夕拾.epub.book.json'), 'utf8')).note)
+      await win.locator('.dv-tab', { hasText: '朝花夕拾' }).first().click(); await win.waitForSelector('.bk-num'); await s.sleep(200); const q3 = await span(id, 36, 42); await mouse(...q3); await s.sleep(250); const three = await win.evaluate(`(() => { ${frame} return d.getSelection().toString() })()`); await win.getByRole('button', { name: /蓝/ }).first().click()
+      ok('下一条划线写进改名后的笔记', await until(() => three && fs.readFileSync(moved, 'utf8').includes('> ' + three)) && !fs.existsSync(note), fs.readFileSync(moved, 'utf8')); throw DONE
     }
     const page = await seen(), n0 = await num()
 

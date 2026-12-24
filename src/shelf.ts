@@ -1,5 +1,5 @@
 // 书架：接着读、全部封面、加书、移走。
-import { button, cover, h, icon, menu } from './dom'
+import { button, cover, h, icon, menu, parts } from './dom'
 import { t, type Key } from './i18n'
 import { addFile, changed, listBooks, onLibrary, setOff, setStatus, usable, type Item } from './library'
 import { fromShelf, session } from './session'
@@ -31,7 +31,7 @@ export function pickFiles(): void {
 }
 
 function askRemove(i: Item): void {
-  const fail = (e: unknown): void => ctx.notify?.(t('errSave', { t: i.title, e: e instanceof Error ? e.message : String(e) }), { level: 'error' })
+  const fail = (e: unknown): void => { console.warn('[books] shelf', e); ctx.notify?.(t('errChange', { t: i.title }), { level: 'error' }) }
   ctx.ui.openDialog({ title: t('removeTitle', { t: i.title }), body: t('removeBody'), actions: [
     { label: t('cancel') },
     ...(ctx.app.trash ? [{ label: t('removeFile'), danger: true, run: () => void ctx.app.trash!(i.path).then(() => { session.forget(i.path); changed() }, fail) }] : []),
@@ -60,6 +60,7 @@ export function mountShelf(el: HTMLElement): () => void {
   let data: { on: Item[]; off: Item[] } = { on: [], off: [] }
   const root = h('div', { class: 'bk bk-shelf', tabindex: '-1' })
   const now = h('div'), bar = h('div', { class: 'bk-tools' }), wall = h('div', { class: 'bk-wall' }), off = h('div', { class: 'bk-off' })
+  const barParts = parts(), blank = parts()
   el.replaceChildren(root)
 
   const drop = (e: DragEvent, on: boolean): boolean => { if (!e.dataTransfer?.types.includes('Files')) return false; e.preventDefault(); root.classList.toggle('bk-dropping', on); return true }
@@ -71,13 +72,14 @@ export function mountShelf(el: HTMLElement): () => void {
   const face = (i: Item, cls: string, ...kids: (Node | null)[]): HTMLElement => h('button', { class: cls, type: 'button', 'data-path': i.path, onclick: () => openItem(i), oncontextmenu: (e: MouseEvent) => { e.preventDefault(); itemMenu(i, e.clientX, e.clientY) } }, ...kids)
 
   const drawBar = (): void => {
+    barParts.clear()
     const seg = h('div'), order = h('div')
     const input = h('input', { class: 'bk-in', type: 'text', value: query, placeholder: t('searchShelf'), 'aria-label': t('searchShelf') })
     input.addEventListener('input', () => { query = input.value; drawWall() })
     input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { query = ''; searching = false; drawBar(); drawWall() } })
     bar.replaceChildren(seg, h('div', { class: 'bk-sp' }), searching ? input : button('bk-btn', t('search'), () => { searching = true; drawBar(); bar.querySelector('input')?.focus() }, icon('search')), order, button('btn primary sm bk-add', t('add'), pickFiles, icon('plus', 15), t('add')))
-    ctx.ui.mountControl(seg, { type: 'segmented', value: filter, options: (['all', 'reading', 'want', 'done'] as const).map((v) => ({ value: v, label: t(v) })), onChange: (v) => { filter = v as typeof filter; drawWall() } })
-    ctx.ui.mountControl(order, { type: 'select', value: sort, label: t('sortBy'), options: ([['recent', 'sortRecent'], ['added', 'sortAdded'], ['title', 'sortTitle']] as [Sort, Key][]).map(([value, k]) => ({ value, label: t(k) })), onChange: (v) => { sort = v as Sort; drawWall() } })
+    barParts.add(ctx.ui.mountControl(seg, { type: 'segmented', value: filter, options: (['all', 'reading', 'want', 'done'] as const).map((v) => ({ value: v, label: t(v) })), onChange: (v) => { filter = v as typeof filter; drawWall() } }))
+    barParts.add(ctx.ui.mountControl(order, { type: 'select', value: sort, label: t('sortBy'), options: ([['recent', 'sortRecent'], ['added', 'sortAdded'], ['title', 'sortTitle']] as [Sort, Key][]).map(([value, k]) => ({ value, label: t(k) })), onChange: (v) => { sort = v as Sort; drawWall() } }))
   }
   const drawWall = (): void => {
     const q = query.trim().toLowerCase()
@@ -88,11 +90,12 @@ export function mountShelf(el: HTMLElement): () => void {
     off.replaceChildren(...(data.off.length ? [button('bk-link', t('offShelf', { n: data.off.length }), () => { showOff = !showOff; drawWall() }, t('offShelf', { n: data.off.length })), ...(showOff ? data.off.map((i) => h('div', { class: 'bk-offrow' }, h('span', {}, i.title), button('btn ghost sm', t('putBack'), () => void setOff(i.path, false), t('putBack')))) : [])] : []))
   }
   const draw = (): void => {
-    if (!usable()) { root.replaceChildren(); ctx.ui.mountEmptyState(root, { icon: 'book-open', title: t('noVault'), line: t('noVaultLine') }); return }
+    blank.clear()
+    if (!usable()) { root.replaceChildren(); blank.add(ctx.ui.mountEmptyState(root, { icon: 'book-open', title: t('noVault'), line: t('noVaultLine') })); return }
     if (!data.on.length && !data.off.length) {
       const box = h('div', { class: 'bk-empty' })
       root.replaceChildren(box)
-      ctx.ui.mountEmptyState(box, { icon: 'book-open', title: t('emptyTitle'), line: t('emptyLine'), action: { label: t('add'), icon: 'plus', run: pickFiles } })
+      blank.add(ctx.ui.mountEmptyState(box, { icon: 'book-open', title: t('emptyTitle'), line: t('emptyLine'), action: { label: t('add'), icon: 'plus', run: pickFiles } }))
       return
     }
     const cont = data.on.filter((i) => i.state.status === 'reading' && i.pos).sort((a, b) => b.pos!.at - a.pos!.at).slice(0, 3)
@@ -108,6 +111,6 @@ export function mountShelf(el: HTMLElement): () => void {
   }
   void load()
   const later = (): void => { clearTimeout(timer); timer = window.setTimeout(() => void load(), 250) }
-  const offs = [onLibrary(() => void load()), ctx.app.onVaultEvent?.((es) => { if (es.some((e) => e.type === 'vault' || `${e.path}/`.startsWith(ctx.app.workFolder() + '/') || (e.from ?? '').startsWith(ctx.app.workFolder()))) later() }), ctx.subscribeLocale?.(() => { bar.replaceChildren(); draw() })]
-  return () => { alive = false; clearTimeout(timer); offs.forEach((f) => f?.()); el.replaceChildren() }
+  const offs = [onLibrary(() => void load()), ctx.app.onVaultEvent?.((es) => { if (es.some((e) => e.kind === 'vault')) { seq++; data = { on: [], off: [] }; root.replaceChildren() } if (es.some((e) => e.kind === 'vault' || `${e.path}/`.startsWith(ctx.app.workFolder() + '/') || (e.from ?? '').startsWith(ctx.app.workFolder()))) later() }), ctx.subscribeLocale?.(() => { bar.replaceChildren(); draw() })]
+  return () => { alive = false; clearTimeout(timer); barParts.clear(); blank.clear(); offs.forEach((f) => f?.()); el.replaceChildren() }
 }

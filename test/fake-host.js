@@ -3,7 +3,7 @@ window.makeHost = (seed = {}) => {
   const enc = new TextEncoder(), fs = new Map(Object.entries(seed)), store = new Map(), H = { fs, store, views: {}, types: [], cmds: {}, notes: [], opened: [], fail: {}, locale: 'zh', commits: 0, log: [] }
   const sha = async (b) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('')
   const locale = new Set(), events = new Set()
-  H.emit = (e) => events.forEach((f) => f(e)); H.setLocale = (l) => { H.locale = l; locale.forEach((f) => f(l)) }
+  H.root = '/v'; H.rename = (from, to) => { for (const k of [...fs.keys()]) if (k === from || k.startsWith(from + '/')) { fs.set(to + k.slice(from.length), fs.get(k)); fs.delete(k) } H.emit([{ kind: 'rename', from, path: to }]) }; H.emit = (e) => events.forEach((f) => f(e)); H.setLocale = (l) => { H.locale = l; locale.forEach((f) => f(l)) }
   H.text = (p) => fs.has(p) ? new TextDecoder().decode(fs.get(p)) : null; H.put = (p, s) => fs.set(p, typeof s === 'string' ? enc.encode(s) : s)
   const layer = { readText: async (p) => store.has(p) ? new TextDecoder().decode(store.get(p)) : null, readBytes: async (p) => store.get(p) ?? null, write: async (p, d) => { store.set(p, typeof d === 'string' ? enc.encode(d) : d) }, url: () => null }
   const txt = (x) => typeof x === 'function' ? x() : x && typeof x === 'object' ? x[H.locale] : x
@@ -14,11 +14,11 @@ window.makeHost = (seed = {}) => {
   H.openFile = (p) => { H.opened.push(p); const t = H.types.find((x) => x.extensions.some((e) => p.toLowerCase().endsWith(e))); if (!t) return; H.unmount('main'); open.main = t.mount(slot('main'), { filePath: p }); slot('main').dataset.view = p }
   H.ctx = {
     app: {
-      vaultKind: 'local', vaultRoot: () => H.noVault ? null : '/v', workFolder: () => 'Plugins/books', listFiles: async () => [...fs.keys()].filter((p) => !p.split('/').pop().startsWith('.') && !p.endsWith('.md')),
+      vaultKind: 'local', vaultRoot: () => H.noVault ? null : H.root, workFolder: () => 'Plugins/books', listFiles: async () => [...fs.keys()].filter((p) => !p.split('/').pop().startsWith('.') && !p.endsWith('.md')),
       readBytes: async (p) => fs.get(p) ?? null, stat: async (p) => fs.has(p) ? { kind: 'file', size: fs.get(p).length, mtime: 1 } : null,
       readVersioned: async (p) => { if (H.fail[p]) return { ok: false, reason: H.fail[p] }; const b = fs.get(p); return b ? { ok: true, bytes: b, version: await sha(b), docId: 'd' } : { ok: false, reason: 'missing' } },
       commitBytes: async (p, b, o) => { H.commits++; await H.before?.(p); const cur = fs.get(p), v = cur ? await sha(cur) : null; if (v !== o.expected) return { ok: false, reason: 'version-mismatch', current: v }; fs.set(p, new Uint8Array(b)); return { ok: true, version: await sha(b) } },
-      openFile: (p) => H.openFile(p), openNote: (p) => H.opened.push(p), trash: async (p) => { fs.delete(p); H.emit([{ type: 'delete', path: p }]) }, reveal() {}, onVaultEvent: (f) => { events.add(f); return () => events.delete(f) }, motion: () => ({ reduce: true }),
+      openFile: (p) => H.openFile(p), openNote: (p) => H.opened.push(p), trash: async (p) => { fs.delete(p); H.emit([{ kind: 'delete', path: p }]) }, reveal() {}, onVaultEvent: (f) => { events.add(f); return () => events.delete(f) }, motion: () => ({ reduce: true }),
     },
     storage: { ...layer, vault: () => layer },
     ui: {

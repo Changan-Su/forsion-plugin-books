@@ -47,7 +47,8 @@ export function appendEntry(md: string, e: Entry, order: readonly string[]): { t
   const lastInk = (from: number, to: number): number => { const s = md.slice(from, to); return from + s.replace(/[\s\u00a0]+$/, '').length }
   const put = (at: number, insert: string) => ({ text: md.slice(0, at) + insert + md.slice(at), at, insert })
   const block = entryText(e, eol)
-  const has = (from: number, to: number): boolean => bare(md.slice(from, to)).includes(bare(block))
+  /** 同一条 = 引用逐行对得上，紧跟的想法也一样。只是短句落在别的划线里不算。 */
+  const has = (from: number, to: number): boolean => { const lines = md.slice(from, to).split('\n').map(bare).filter(Boolean), want = block.split('\n').map(bare).filter(Boolean); return lines.some((_l, i) => want.every((w, k) => lines[i + k] === w)) }
 
   if (!e.chapter) {
     const to = top[0]?.from ?? md.length
@@ -75,6 +76,7 @@ export type NoteResult = { ok: true; wrote: boolean } | { ok: false; reason: 'mi
 const decode = (b: Uint8Array): string => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(b)
 
 export async function writeEntry(app: HostApp, path: string, e: Entry, order: readonly string[]): Promise<NoteResult> {
+  const root = app.vaultRoot()
   for (let i = 0; i < 8; i++) {
     const r = await app.readVersioned(path)
     if (!r.ok) return { ok: false, reason: r.reason === 'missing' ? 'missing' : 'unreadable' }
@@ -82,6 +84,7 @@ export async function writeEntry(app: HostApp, path: string, e: Entry, order: re
     try { md = decode(r.bytes) } catch { return { ok: false, reason: 'unreadable' } }
     const next = appendEntry(md, e, order)
     if (!next) return { ok: true, wrote: false }
+    if (app.vaultRoot() !== root) return { ok: false, reason: 'busy' }
     const w = await app.commitBytes(path, new TextEncoder().encode(next.text), { expected: r.version, docId: r.docId })
     // verify-failed：写进去之后别人又写了一版。重读再看，那一条还在就不会重复插。
     if (w.ok) return { ok: true, wrote: true }
@@ -93,7 +96,9 @@ export async function writeEntry(app: HostApp, path: string, e: Entry, order: re
 
 /** 建一篇新笔记。同名的已经是别人的文件：换个名字，不碰它。 */
 export async function createNote(app: HostApp, folder: string, name: string, head: string): Promise<string> {
+  const root = app.vaultRoot()
   for (let n = 1; n < 100; n++) {
+    if (app.vaultRoot() !== root) throw new Error('note: vault changed')
     const path = `${folder}/${name}${n > 1 ? ` ${n}` : ''}.md`
     const w = await app.commitBytes(path, new TextEncoder().encode(head), { expected: null })
     if (w.ok) return path

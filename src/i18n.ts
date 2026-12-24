@@ -13,7 +13,7 @@ const S = {
   errEncrypted: ['《{t}》有加密，打不开。Apple Books、Kindle 这类商店买的书大多这样。', '“{t}” is encrypted and can’t be opened. Most books bought from stores such as Apple Books or Kindle are.'],
   errDamaged: ['《{t}》打不开，文件可能不完整。', '“{t}” can’t be opened. The file may be incomplete.'], errEmpty: ['《{t}》里没有能读的内容。', '“{t}” has nothing to read in it.'],
   errType: ['《{t}》加不进来：这里只读 EPUB、TXT 和 PDF。', '“{t}” can’t be added. Only EPUB, TXT and PDF work here.'], errMobi: ['《{t}》加不进来：现在还不支持 MOBI 和 AZW3。', '“{t}” can’t be added. MOBI and AZW3 aren’t supported yet.'],
-  errRead: ['《{t}》读不出来。', '“{t}” can’t be read.'], errSave: ['《{t}》没存进智库：{e}', '“{t}” wasn’t saved to the vault: {e}'],
+  errRead: ['《{t}》读不出来。', '“{t}” can’t be read.'], errSave: ['《{t}》没能存进智库，看看磁盘空间和文件夹权限，再加一次', '“{t}” wasn’t saved to your vault. Check disk space and folder permissions, then add it again'], errChange: ['《{t}》没改成，文件可能正被占用，稍后再试', '“{t}” wasn’t changed. The file may be in use; try again in a moment'], recLost: ['《{t}》改名后，划线记录没跟过来。改回原来的名字就能找回', 'The highlights of “{t}” didn’t follow its new name. Change the name back to restore them'], errHuge: ['《{t}》太大了，单本最多 {n} MB', '“{t}” is too large. The limit is {n} MB per book'],
   big: ['《{t}》有 {n} MB。云同步的单文件上限看会员档位，最多 50 MB；超了的话这本书只留在这台电脑，划线和笔记照常同步。', '“{t}” is {n} MB. The cloud sync file limit depends on your plan, 50 MB at most. Above it the book stays on this computer; highlights and notes still sync.'],
   noVault: ['先打开一个本机智库，书才有地方放', 'Open a local vault first, so books have a place to live'], noVaultLine: ['在线智库暂时不支持。', 'Online vaults aren’t supported yet.'],
   loading: ['正在打开…', 'Opening…'], missing: ['找不到这本书的文件', 'This book’s file is missing'], retry: ['重试', 'Try again'],

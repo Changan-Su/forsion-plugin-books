@@ -25,12 +25,12 @@ export function parseMarkup(src: string): Document {
   return new DOMParser().parseFromString(clean.replace(/^<\?xml[^>]*\?>/, '').replace(new RegExp(`<(?!(?:${VOID})\\b)([a-z][\\w:-]*)((?:\\s[^<>]*?)?)/>`, 'gi'), '<$1$2></$1>'), 'text/html')
 }
 
-export function cleanCss(css: string, base: string, book: Pick<EpubBook, 'zip'>, asset: AssetUrl, fonts: FontFile[], depth = 0): string {
+export function cleanCss(css: string, base: string, book: Pick<EpubBook, 'zip'>, asset: AssetUrl, fonts: FontFile[], depth = 0, budget = { imports: 40 }): string {
   let out = css.replace(/^\uFEFF/, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--|-->/g, '')
   out = out.replace(/@import\s+(?:url\(\s*)?["']?([^"')\s;]+)["']?\s*\)?([^;]*);?/gi, (_m, href: string, media: string) => {
-    const p = resolvePath(base, href), raw = p && depth < 5 ? book.zip.read(p) : null
+    const p = resolvePath(base, href), raw = p && depth < 5 && budget.imports-- > 0 ? book.zip.read(p) : null
     if (!p || !raw) return ''
-    const inner = cleanCss(decodeXml(raw), p, book, asset, fonts, depth + 1)
+    const inner = cleanCss(decodeXml(raw), p, book, asset, fonts, depth + 1, budget)
     return media.trim() ? `@media ${media.trim()}{${inner}}` : inner
   })
   out = out.replace(/@font-face\s*\{([^}]*)\}/gi, (_m, decl: string) => {

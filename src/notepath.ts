@@ -5,9 +5,9 @@ import { changed, usable } from './library'
 import { loadState, updateState } from './store'
 
 export async function followNote(events: VaultEvent[]): Promise<void> {
-  const moves = events.filter((e) => e.type === 'rename' && e.from && e.path && (e.folder || /\.md$/i.test(e.path)))
+  const moves = events.filter((e) => e.kind === 'rename' && e.from && e.path && (e.folder || /\.md$/i.test(e.path)))
   if (!moves.length || !usable()) return
-  const map = (p: string): string => { for (const m of moves) { if (p === m.from) return m.path!; if (m.folder && p.startsWith(m.from + '/')) return m.path + p.slice(m.from!.length) } return p }
+  const map = (p: string): string => { for (const m of moves) { if (p === m.from) p = m.path!; else if (m.folder && p.startsWith(m.from + '/')) p = m.path + p.slice(m.from!.length) } return p }
   const root = ctx.app.workFolder() + '/'
   let hit = false
   for (const book of (await ctx.app.listFiles()).filter((p) => p.startsWith(root) && kindOf(p))) {

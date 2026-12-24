@@ -1,5 +1,5 @@
 // 阅读框：一章放进一个不能跑脚本、不能联网的内嵌页，用 CSS 多栏分页。
-// 宿主的 CSP 不许内嵌页从 blob: 打开，所以用 srcdoc（探针实测过，见 README「验证结果」）。
+// 宿主的 CSP 不许内嵌页从 blob: 打开，所以用 srcdoc。
 import { offsetOf, plainText, rangeOf } from './anchor'
 import { fontBytes, type OpenBook } from './book'
 import { FRAME_CSP } from './content'
@@ -51,6 +51,7 @@ export class Page {
   /** 现在实际挪开了多少像素。窗口变宽后每页的步长变了、位移还没重设，所以量位置时用它，不用「页码 × 步长」。 */
   private shift = 0
   private seq = 0
+  private arrived: () => void = () => {}
   section = -1
   pages = 1
   box: Box = { width: 600, height: 800, gap: 80, cols: 1 }
@@ -88,7 +89,8 @@ export class Page {
     const css = lookCss(this.look, palette, this.box, ch.lang || this.book.lang)
     const lang = (ch.lang || this.book.lang).replace(/[^\w-]/g, '')
     const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${FRAME_CSP}"><style>${ch.css.trim() || PLAIN}</style><style id="bk-look">${css}</style></head><body>${ch.body}</body></html>`
-    await new Promise<void>((done) => { this.frame.onload = () => done(); this.frame.srcdoc = html })
+    this.arrived() // 上一次装载还没完就又换章：让它先收场，不然等它的人永远等不到
+    await new Promise<void>((done) => { this.arrived = done; this.frame.onload = () => done(); this.frame.srcdoc = html })
     old.forEach((u) => URL.revokeObjectURL(u))
     if (seq !== this.seq) { urls.forEach((u) => URL.revokeObjectURL(u)); return false }
     const doc = this.frame.contentDocument
@@ -100,7 +102,7 @@ export class Page {
         if (!bytes) return
         try { const face = new Face(f.family, bytes as BufferSource, { weight: f.weight, style: f.style }); await face.load(); doc.fonts.add(face) } catch { /* 坏的或混淆过的字体：用系统字体 */ }
       }))
-      if (seq !== this.seq) return false
+      if (seq !== this.seq) { urls.forEach((u) => URL.revokeObjectURL(u)); return false }
     }
     this.ready = true
     this.section = section
@@ -201,5 +203,5 @@ export class Page {
     if (rs.length) w.CSS.highlights.set('bk-' + name, new w.Highlight(...rs))
     else w.CSS.highlights.delete('bk-' + name)
   }
-  dispose(): void { this.seq++; this.ready = false; this.urls.forEach((u) => URL.revokeObjectURL(u)); this.urls = []; this.frame.remove() }
+  dispose(): void { this.seq++; this.arrived(); this.ready = false; this.urls.forEach((u) => URL.revokeObjectURL(u)); this.urls = []; this.frame.remove() }
 }

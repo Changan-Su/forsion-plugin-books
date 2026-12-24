@@ -2,7 +2,9 @@
 import { unzipSync } from 'fflate'
 
 /** 解出来的单个条目上限。正常书里最大的是图片；压缩炸弹在这里挡住，不拖垮窗口。 */
-const MAX_ENTRY = 200 * 1024 * 1024
+const MAX_ENTRY = 64 * 1024 * 1024
+/** 目录、正文、样式这类文字：几 MB 已经是整本书的量，再大解析起来窗口就不动了。 */
+const MAX_TEXT = 20 * 1024 * 1024
 
 export interface Zip { names: ReadonlySet<string>; has(name: string): boolean; read(name: string): Uint8Array | null; size(name: string): number }
 
@@ -19,7 +21,7 @@ export function openZip(bytes: Uint8Array): Zip {
     read(name) {
       const n = real(name)
       if (n == null) return null
-      if ((sizes.get(n) ?? 0) > MAX_ENTRY) throw new Error(`entry too large: ${n}`)
+      if ((sizes.get(n) ?? 0) > (/\.(x?html?|xml|opf|ncx|css|svg)$/i.test(n) ? MAX_TEXT : MAX_ENTRY)) throw new Error(`entry too large: ${n}`)
       return unzipSync(bytes, { filter: (f) => f.name === n })[n] ?? null
     },
   }

@@ -5,7 +5,8 @@ export interface MenuItem { label: PText; run(): void; icon?: string; checked?: 
 export type MenuEntry = MenuItem | { separator: true } | { section: PText }
 export type DocRead = { ok: true; bytes: Uint8Array; version: string; docId?: string } | { ok: false; reason: 'missing' | 'no-vault' | 'unreadable' | 'unsupported'; error?: string }
 export type DocCommit = { ok: true; version: string; docId?: string } | { ok: false; reason: string; current?: string | null }
-export interface VaultEvent { type: 'create' | 'delete' | 'rename' | 'modify' | 'vault'; path?: string; from?: string; folder?: boolean }
+/** 字段名是宿主定的 kind（types.ts 的 PluginVaultEvent）。 */
+export interface VaultEvent { kind: 'create' | 'delete' | 'rename' | 'modify' | 'vault'; path?: string; from?: string; folder?: boolean }
 export interface HostApp {
   readBytes(path: string): Promise<Uint8Array | null>
   readVersioned(path: string): Promise<DocRead>
