@@ -1,0 +1,2 @@
+declare module '*.css' { const s: string; export default s }
+declare module 'pdfjs-dist/legacy/build/pdf.min.mjs' { export * from 'pdfjs-dist' }

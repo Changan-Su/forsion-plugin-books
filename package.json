@@ -1,0 +1,22 @@
+{
+  "name": "forsion-plugin-books",
+  "private": true,
+  "version": "0.1.0",
+  "description": "书房 / Books：Forsion 的 EPUB、TXT 阅读插件（构建源，产物 main.js 已提交）",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node test/unit.mjs",
+    "check": "npm run typecheck && npm run build && npm run test"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "pdfjs-dist": "^5.7.284"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0",
+    "typescript": "^7.1.2"
+  }
+}

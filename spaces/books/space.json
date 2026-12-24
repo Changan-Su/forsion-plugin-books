@@ -1,0 +1,9 @@
+{
+  "id": "books",
+  "name": { "zh": "书房", "en": "Books" },
+  "icon": "book-open",
+  "iconFile": "icon.png",
+  "version": "0.1.0",
+  "layout": { "main": [{ "type": "plugin:books:shelf", "pinned": true, "mainPage": true }], "left": [], "right": [] },
+  "requires": { "views": ["plugin:books:shelf"] }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "books",
+  "name": "书房",
+  "nameEn": "Books",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "minAppVersion": "2.15.3",
+  "isDesktopOnly": true,
+  "main": "main.js",
+  "fileExtensions": [".epub", ".book.txt"],
+  "description": "把 EPUB、TXT 和 PDF 放上书架，在 Forsion 里翻页读，下次打开回到上次读到的那一段。划线和想法按章节追加进这本书的笔记，你在笔记里写的字不会被改动。",
+  "descriptionEn": "Keep EPUB, TXT and PDF books on a shelf and read them in Forsion, picking up at the paragraph where you stopped. Highlights and thoughts are added by chapter to the book's note, and what you write there is never changed.",
+  "onboarding": {
+    "intro": "把电脑里的书放上书架，在 Forsion 里读，划线和想法自动进笔记。",
+    "steps": [
+      { "title": "加书", "description": "打开左侧的「书房」，点「加书」选 EPUB、TXT 或 PDF，也可以把文件拖到书架上。书会复制一份进智库，原文件不动。" },
+      { "title": "读", "description": "点封面打开。左右方向键、空格或点页面两侧翻页，右上角「Aa」调字体、字号和底色。" },
+      { "title": "划线", "description": "选中文字挑一个颜色，或写下想法。第一次划线时会为这本书建一篇笔记，之后的都加在对应章节后面。" }
+    ],
+    "en": {
+      "intro": "Put the books on your computer on a shelf, read them in Forsion, and collect highlights and thoughts in a note.",
+      "steps": [
+        { "title": "Add books", "description": "Open Books on the left and choose Add books to pick EPUB, TXT or PDF files, or drop files on the shelf. A copy goes into your vault; the original stays where it is." },
+        { "title": "Read", "description": "Click a cover to open it. Turn pages with the arrow keys, Space, or a click near either edge. Aa at the top right changes the font, size and background." },
+        { "title": "Highlight", "description": "Select text and pick a color, or write a thought. The first highlight creates a note for the book; later ones are added under their chapters." }
+      ]
+    }
+  }
+}
