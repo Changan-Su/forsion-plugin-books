@@ -40,6 +40,7 @@ await T('嵌套目录保留层级，带锚点', () => {
   const b = M.epub.openEpub(makeEpub({ chapters: CH, nested: [{ title: '卷一', file: 'text/c1.xhtml', sub: [{ title: '一节', href: 'text/c1.xhtml#p2' }] }, { title: '卷二', file: 'text/c2.xhtml' }] }))
   assert.deepEqual(b.toc.map((t) => [t.title, t.level, t.fragment]), [['卷一', 0, ''], ['一节', 1, 'p2'], ['卷二', 0, '']])
 })
+await T('把整段正文当目录名的书：截短，不让它变成笔记里的一整段标题', () => { const b = M.epub.openEpub(makeEpub({ chapters: [{ title: '长'.repeat(300), body: '<p>x</p>' }] })); assert.equal(b.toc[0].title.length, 60) })
 await T('container 缺失、opf 在根目录、文件名带空格和中文', () => {
   const b = M.epub.openEpub(makeEpub({ container: false, opfDir: '', chapters: [{ title: 'x', file: '正 文/a b.xhtml', body: '<p>好</p>' }] }))
   assert.equal(b.sections[0].path, '正 文/a b.xhtml'); assert.equal(M.zip.resolvePath('正 文/x.xhtml', 'a%20b.xhtml#q'), '正 文/a b.xhtml')

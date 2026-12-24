@@ -98,7 +98,7 @@ function push(out: TocItem[], base: string, href: string | null, title: string, 
   if (!href || !title) return
   const path = resolvePath(base, href)
   const section = path == null ? undefined : index.get(path)
-  if (section != null) out.push({ title, section, fragment: fragmentOf(href), level })
+  if (section != null) out.push({ title: title.length > 60 ? title.slice(0, 59) + '…' : title, section, fragment: fragmentOf(href), level })
 }
 
 function readNav(zip: Zip, path: string, index: Map<string, number>): TocItem[] {

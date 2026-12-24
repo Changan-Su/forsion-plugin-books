@@ -419,7 +419,7 @@ export class Reader {
     if (this.state.note && !(await ctx.app.stat(this.state.note).catch(() => null))) return
     for (const m of left) this.toNote(m.id)
   }
-  openNote(): void { if (this.state.note) ctx.app.openNote(this.state.note); else ctx.notify?.(t('noNote'), { level: 'info', key: 'no-note' }) }
+  openNote(): void { if (this.state.note) ctx.app.openNote(this.state.note, { newTab: true }); else ctx.notify?.(t('noNote'), { level: 'info', key: 'no-note' }) }
 
   // ── 工具条、页脚 ───────────────────────────────────────────────────────
   private drawTools(): void {

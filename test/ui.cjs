@@ -1,7 +1,8 @@
 /**
  * 真界面台架：隔离的 Forsion（临时 home + 临时智库）里装真的插件，用真鼠标走一遍
  * 加书 → 打开 → 翻页 → 划线 → 笔记里有这一条 → 重开回到原处。
- *   GENESIS_DESKTOP=<已构建的 desktop 检出> node test/ui.cjs [main|look]
+ *   GENESIS_DESKTOP=<已构建的 desktop 检出> node test/ui.cjs [main|look|note]
+ * look 多拍暗色和另一套配色、多走一遍 PDF；note 只验笔记开着刚打完字就去划线，两边都在。
  * 截图写进 .raw/，每条结果同时写进 .raw/ui-<模式>.txt。要占 GUI 锁，在 Forsion 仓里用
  * .claude/skills/forsion-demo/scripts/locked-run.cjs 跑。
  */
@@ -10,6 +11,7 @@ const REPO = path.join(__dirname, '..'), RAW = path.join(REPO, '.raw'), MODE = p
 const { open } = require(path.join(REPO, '../../.claude/skills/forsion-demo/scripts/shoot-lib.cjs'))
 fs.mkdirSync(RAW, { recursive: true })
 const LOG = path.join(RAW, `ui-${MODE}.txt`); fs.writeFileSync(LOG, '')
+const DONE = Symbol('done')
 let bad = 0, S = null
 const say = (l) => { fs.appendFileSync(LOG, l + '\n'); console.log(l) }
 const ok = (n, c, d = '') => { if (!c) bad++; say(`${c ? 'PASS' : 'FAIL'}  ${n}${d === '' ? '' : '  | ' + (typeof d === 'string' ? d : JSON.stringify(d))}`) }
@@ -69,6 +71,14 @@ const pdf = () => { const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Page
     const yellow = win.getByRole('button', { name: /黄/ }).first(), yb = await yellow.boundingBox().catch(() => null); ok('划线条贴着选区（界面 110%）', !!yb && Math.abs(yb.y - q[1]) < 110 && yb.x > o.x - 60 && yb.x < o.x + o.width, { yb, q }); await yellow.click()
     const note = P('朝花夕拾.md'); ok('笔记里有这一条', await until(() => fs.readFileSync(note, 'utf8').includes('> ' + picked)), fs.existsSync(note) ? fs.readFileSync(note, 'utf8') : '没有笔记'); ok('加在对应章节下', fs.readFileSync(note, 'utf8').includes('## 从百草园到三味书屋'))
     ok('右边多一张卡片', await until(() => win.locator('.bk-notes').first().innerText().then((x) => x.includes(picked)))); await s.shot('ui-read')
+    if (MODE === 'note') {
+      await win.locator('.bk-rbar').getByRole('button', { name: '更多' }).click(); await win.getByText('打开笔记', { exact: true }).click()
+      const ed = win.locator('[contenteditable="true"]:visible').last(); await ed.waitFor(); await until(async () => (await ed.innerText()).includes(picked)); await ed.click(); await win.keyboard.press('Meta+ArrowDown'); await win.keyboard.type('我刚写的一句')
+      await win.locator('.dv-tab', { hasText: '朝花夕拾' }).first().click(); await win.waitForSelector('.bk-num'); await s.sleep(120)
+      const q2 = await span(id, 24, 34); await mouse(...q2); await s.sleep(250); const two = await win.evaluate(`(() => { ${frame} return d.getSelection().toString() })()`); await win.getByRole('button', { name: /绿/ }).first().click()
+      ok('刚打的字和新划线都在盘上', await until(() => { const x = fs.readFileSync(note, 'utf8'); return two && x.includes('我刚写的一句') && x.includes('> ' + two) && x.includes('> ' + picked) }), fs.readFileSync(note, 'utf8')); await s.sleep(2500)
+      const disk = fs.readFileSync(note, 'utf8'); ok('过一会儿也没被编辑器写回去盖掉', disk.includes('我刚写的一句') && disk.includes('> ' + two), disk); throw DONE
+    }
     const page = await seen(), n0 = await num()
 
     await s.sleep(500); await win.locator('.dv-tab', { hasText: '朝花夕拾' }).first().locator('button, .dv-default-tab-action, [aria-label*="关闭"]').first().click(); ok('关掉标签页', await until(async () => await win.locator('.bk-frame').count() === 0)); await shelfTab(); ok('书关掉后两栏还是最近读的那本', await win.locator('.bk-row').count() === 3 && (await win.locator('.bk-notes').first().innerText()).includes(picked)); ok('书架上有「接着读」', await until(() => win.locator('.bk-nowc').count())); await s.shot('ui-shelf')
@@ -85,6 +95,6 @@ const pdf = () => { const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Page
     await win.keyboard.press('Escape'); await s.sleep(400); ok('Esc 退出专注，还在原处', await win.locator('.bk-focus').count() === 0 && (await seen()).some((x) => page.includes(x)), await seen())
     await win.locator('.bk-aa').click(); ok('「Aa」弹层出来了', await until(() => win.locator('.bk-look:visible').count(), 3000), logs.slice(-4)); await s.shot('ui-aa', { park: false }); await win.keyboard.press('Escape')
     ok('没有页面报错', !s.errors.length, s.errors.slice(0, 3))
-  } catch (e) { bad++; say('FAIL  ' + String(e?.stack ?? e).slice(0, 900)); await s.shot('ui-fail').catch(() => {}) } finally { await s.done() }
+  } catch (e) { if (e !== DONE) { bad++; say('FAIL  ' + String(e?.stack ?? e).slice(0, 900)); await s.shot('ui-fail').catch(() => {}) } } finally { await s.done() }
   say(bad ? `${bad} 条没过` : '全部通过'); process.exit(bad ? 1 : 0)
 })().catch((e) => { say('FAIL  ' + e.stack); process.exit(1) })

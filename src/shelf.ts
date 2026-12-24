@@ -42,7 +42,7 @@ function itemMenu(i: Item, x: number, y: number): void {
   const bad = !!i.stateError
   menu(x, y, [
     { label: t('open'), icon: 'book-open', run: () => openItem(i) },
-    { label: t('openNote'), icon: 'page', disabled: !i.state.note, run: () => ctx.app.openNote(i.state.note!) },
+    { label: t('openNote'), icon: 'page', disabled: !i.state.note, run: () => ctx.app.openNote(i.state.note!, { newTab: true }) },
     ...(ctx.app.reveal ? [{ label: t('reveal'), icon: 'folder', run: () => ctx.app.reveal!(i.path) }] : []),
     { section: t('status') },
     ...(['want', 'reading', 'done'] as Status[]).map((s) => ({ label: t(s), checked: i.state.status === s, disabled: bad, run: () => void setStatus(i.path, s) })),
