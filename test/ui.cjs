@@ -1,8 +1,9 @@
 /**
  * 真界面台架：隔离的 Forsion（临时 home + 临时智库）里装真的插件，用真鼠标走一遍
  * 加书 → 打开 → 翻页 → 划线 → 笔记里有这一条 → 重开回到原处。
- *   GENESIS_DESKTOP=<已构建的 desktop 检出> node test/ui.cjs [main|look|note]
+ *   GENESIS_DESKTOP=<已构建的 desktop 检出> node test/ui.cjs [main|look|note|type]
  * look 多拍暗色和另一套配色、多走一遍 PDF；note 只验笔记开着刚打完字就去划线，两边都在。
+ * type 用插件自己的追加函数，在笔记里连续打字的同时追加三条。
  * 截图写进 .raw/，每条结果同时写进 .raw/ui-<模式>.txt。要占 GUI 锁，在 Forsion 仓里用
  * .claude/skills/forsion-demo/scripts/locked-run.cjs 跑。
  */
@@ -35,7 +36,13 @@ const pdf = () => { const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Page
     const d = path.join(x.home, 'plugins/books'); fs.mkdirSync(d, { recursive: true })
     for (const f of ['manifest.json', 'main.js', 'icon.png']) fs.copyFileSync(path.join(REPO, f), path.join(d, f))
     fs.cpSync(path.join(REPO, 'spaces'), path.join(d, 'spaces'), { recursive: true })
+    if (MODE === 'type') {
+      const q = path.join(x.home, 'plugins/books-type'); fs.mkdirSync(q, { recursive: true }); fs.writeFileSync(path.join(q, 'main.js'), probe)
+      fs.writeFileSync(path.join(q, 'manifest.json'), JSON.stringify({ id: 'books-type', name: '打字台架', version: '0.0.1', apiVersion: 1, minAppVersion: '2.13.0', main: 'main.js', description: 'x' }))
+      fs.mkdirSync(path.join(vault, 'Plugins/books'), { recursive: true }); fs.writeFileSync(path.join(vault, 'Plugins/books/笔记.md'), '## 甲\n\n> 旧\n\n## 乙\n\n我的话\n')
+    }
   }
+  const probe = MODE === 'type' && (await require('esbuild').build({ stdin: { contents: "import { writeEntry } from './src/note'; window.__append = (p, e) => writeEntry(ctx.app, p, e, ['甲', '乙']); window.__open = (p) => ctx.app.openNote(p)", resolveDir: REPO, loader: 'ts' }, bundle: true, format: 'iife', write: false })).outputFiles[0].text
   const s = S = await open({ dir: REPO, tag: `books-${MODE}`, space: 'amadeus', beforeLaunch: seed, settle: 900 })
   const { win } = s, logs = []; win.setDefaultTimeout(8000); win.on('console', (m) => { if (/error|warning/.test(m.type())) logs.push(m.text().slice(0, 300)) })
   const cdp = await win.context().newCDPSession(win)
@@ -49,6 +56,14 @@ const pdf = () => { const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Page
   const num = () => win.locator('.bk-num').innerText()
   const shelfTab = () => win.locator('.dv-tab', { hasText: '书架' }).first().click()
   try {
+    if (MODE === 'type') {
+      const N = 'Plugins/books/笔记.md', keys = 'abcdefghijklmnopqrstuvwxyz0123456789'; await until(() => win.evaluate(() => !!window.__open)); await win.evaluate((n) => window.__open(n), N)
+      const ed = win.locator('[contenteditable="true"]:visible').last(); await until(async () => (await ed.innerText()).includes('我的话')); await ed.click(); await win.keyboard.press('Meta+ArrowDown')
+      const res = [], typing = (async () => { for (const c of keys + keys) { await win.keyboard.type(c); await s.sleep(45) } })()
+      for (const q of ['划线一', '划线二', '划线三']) { await s.sleep(700); res.push(await win.evaluate(([n, q]) => window.__append(n, { chapter: '甲', quote: q }), [N, q])) }
+      await typing; await s.sleep(2500); const disk = fs.readFileSync(P('笔记.md'), 'utf8'), shown = await ed.innerText()
+      ok('连续打字期间追加三条都写成了', res.every((r) => r.ok && r.wrote), res); ok('盘上：打的字和三条都在', [keys + keys, '> 旧', '> 划线一', '> 划线二', '> 划线三', '我的话'].every((x) => disk.includes(x)), disk); ok('编辑器里也都在', [keys + keys, '划线一', '划线二', '划线三'].every((x) => shown.includes(x)), shown); throw DONE
+    }
     ok('左侧有「书房」', await s.enterSpace('books'))
     ok('空书架只有一句话和「加书」', await until(() => win.locator('.bk-empty').count()), await win.locator('.bk-empty').innerText()); await s.shot('ui-empty')
     await add([book]); ok('选文件加书：封面出现', await until(() => win.locator('.bk-book', { hasText: '朝花夕拾' }).count()))

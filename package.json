@@ -8,6 +8,7 @@
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node test/unit.mjs",
+    "check:host": "node test/host-types.mjs",
     "check": "npm run typecheck && npm run build && npm run test"
   },
   "dependencies": {

@@ -53,7 +53,7 @@ EPUB 解析和分页是自己写的：epub.js 和 foliate-js 的内嵌页用 `bl
 | `.epub` 由插件打开 | 通过。`registerFileType` 认领 `.epub` 和 `.book.txt`，书架固定后书开在旁边的标签页，仍在同一个 Space |
 | 同步 | 用 Extend 的扫描函数跑过，没有用真账号实测。单文件上限见上。隐藏文件只在同步范围开了「隐藏文件」时上传：新建的绑定缺省开，早先建的缺省关 |
 | 大书 | 通过。67 MB、40 张大图的 EPUB：打开到首章 150 ms，换章 35–66 ms，翻页中位 8.4 ms、最慢 10.2 ms |
-| 边打字边追加 | 通过。笔记开着连续打字，期间追加 3 条，打的字和 3 条都在 |
+| 边打字边追加 | 通过。笔记开着连续打字，期间追加 3 条，打的字和 3 条都在（`node test/ui.cjs type` 可重跑）。只验了现在的笔记编辑器；带旧格式标记的老笔记由旧编辑器整篇保存，没有验过，插件自己建的笔记不会是这种 |
 
 ## 开发
 
@@ -61,7 +61,8 @@ EPUB 解析和分页是自己写的：epub.js 和 foliate-js 的内嵌页用 `bl
 npm install
 npm run check                        # 类型检查 + 打包 main.js + 单测
 node test/web.mjs [--shots]          # 快速台架：无界面 Chromium + 假宿主，约 7 秒
-node test/ui.cjs [main|look|note]       # 真界面台架：隔离的 Forsion，要先占 GUI 锁
+node test/ui.cjs [main|look|note|type]  # 真界面台架：隔离的 Forsion，要先占 GUI 锁
+npm run check:host                   # 和 Genesis 检出里的真类型核对 src/host.ts
 sh install.sh dev                    # 装进 ~/.forsion-dev
 ```
 

@@ -162,6 +162,8 @@ T('改名、换库、换版本', async () => {
   await u.ev(() => { H.mount('shelf', 'main') }); await u.page.waitForTimeout(100)
   await u.ev(() => { H.rename('Plugins/books/朝花夕拾.epub', 'Plugins/books/新名.epub'); H.rename('Plugins/books/坏.epub', 'Plugins/books/坏2.epub') }); await u.page.waitForTimeout(600)
   ok('书改名，划线和进度都跟过去', (await u.rec(B + '.新名.epub.book.json')).marks.length === 3 && /%/.test(await u.page.locator('.bk-book[data-path$="新名.epub"]').innerText()), await u.page.locator('.bk-wall').innerText()); ok('读不懂的记录原样跟过去，不变成新书', await u.text(B + '.坏2.epub.book.json') === '{坏')
+  await u.ev(() => { const k = 'Plugins/books/.新名.epub.book.json', j = JSON.parse(H.text(k)); j.marks[0].note = '新名字下写的'; H.put(k, JSON.stringify(j)); H.rename('Plugins/books/新名.epub', 'Plugins/books/朝花夕拾.epub') }); await u.page.waitForTimeout(300)
+  ok('改回旧名：带回来的是最新的记录，旧的那份另存着', (await u.rec()).marks[0].note === '新名字下写的' && await u.ev(() => [...H.fs.keys()].filter((x) => /^Plugins\/books\/\.朝花夕拾\.epub\.book\.\w+\.json$/.test(x)).length) === 1, await u.ev(() => [...H.fs.keys()]))
   await u.ev(() => { H.root = '/w'; for (const k of [...H.fs.keys()]) H.fs.delete(k); H.emit([{ kind: 'vault' }]) }); ok('换智库时书架当场清空', await u.page.locator('.bk-book').count() === 0); await u.page.waitForTimeout(500); ok('新智库是空书架，没有写进旧库的东西', await u.page.locator('.bk-empty').count() === 1 && !(await u.ev(() => H.fs.size)))
   await u.close()
 })

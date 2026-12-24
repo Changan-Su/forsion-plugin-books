@@ -232,6 +232,14 @@ export async function addFile(f: File): Promise<AddResult> {
   } catch (e) { console.warn('[books] add', e); return { error: t('errSave', { t: title }) } }
 }
 
+/** 新名字下已经有一份记录（以前叫过这个名字，或别的书删掉后剩下的）：先另存一份再换上，两份都在，也不会把别的书的划线和笔记接过来。 */
+async function carry(to: string, bytes: Uint8Array): Promise<boolean> {
+  const put = (path: string, b: Uint8Array, expected: string | null, docId?: string): Promise<boolean> => ctx.app.commitBytes(path, b, { expected, ...(docId ? { docId } : {}) }).then((w) => w.ok)
+  const left = await ctx.app.readVersioned(to)
+  if (!left.ok) return left.reason === 'missing' && put(to, bytes, null)
+  if (same(left.bytes, bytes)) return true
+  return await put(`${to.replace(/\.json$/, '')}.${Date.now().toString(36)}.json`, left.bytes, null) && put(to, bytes, left.version, left.docId)
+}
 /** 书在 Forsion 里改了名：旁边的记录跟过去（复制，旧的那份留着，不删用户的数据），本机的进度也跟过去。 */
 export async function follow(events: VaultEvent[]): Promise<void> {
   for (const e of events) {
@@ -239,9 +247,9 @@ export async function follow(events: VaultEvent[]): Promise<void> {
     await Promise.all([positions.load(), metas.load()])
     positions.move(e.from, e.path); metas.move(e.from, e.path)
     if (e.folder || !kindOf(e.path)) continue
-    // 原样拷过去：读不懂的记录也照拷，新名字下照样报「读不出来」，不变成一本没有划线的新书。新位置已有记录就不动它。
+    // 原样拷过去：读不懂的记录也照拷，新名字下照样报「读不出来」，不变成一本没有划线的新书。
     const old = await ctx.app.readVersioned(recordPath(e.from))
-    if (old.ok) await ctx.app.commitBytes(recordPath(e.path), old.bytes, { expected: null })
-    else if (old.reason !== 'missing') { console.warn('[books] record did not follow the rename', old.reason); ctx.notify?.(t('recLost', { t: baseTitle(e.path) }), { level: 'warning' }) }
+    const lost = old.ok ? !await carry(recordPath(e.path), old.bytes) : old.reason !== 'missing'
+    if (lost) { console.warn('[books] record did not follow the rename', e); ctx.notify?.(t('recLost', { t: baseTitle(e.path) }), { level: 'warning' }) }
   }
 }
