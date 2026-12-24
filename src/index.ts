@@ -1,4 +1,4 @@
-// 书房：入口。宿主把打包好的 main.js 当 setup 跑一次；默认导出的是停用时的清理。
+// 电子书阅读：入口。宿主把打包好的 main.js 当 setup 跑一次；默认导出的是停用时的清理。
 import css from './style.css'
 import { t } from './i18n'
 import { follow, positions, resetCovers } from './library'

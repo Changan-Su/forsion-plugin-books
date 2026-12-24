@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 装/更新「书房」插件到 Forsion 家目录。
+# 装/更新「电子书阅读」插件到 Forsion 家目录。
 #   用法:sh install.sh [dev|prod]     缺省 dev(~/.forsion-dev);prod=~/.forsion
 # 只拷插件要用的文件（测试和台架不带），拷到 <home>/plugins/books/。
 set -euo pipefail
@@ -25,4 +25,4 @@ for f in manifest.json main.js icon.png README.md CHANGELOG.md LICENSE THIRD-PAR
 cp -R "$HERE/spaces" "$DEST/"
 
 echo "✅ 已安装 → $DEST"
-echo "重启 Forsion 后，左侧会多一个「书房」。"
+echo "重启 Forsion 后，左侧会多一个「阅读」。"

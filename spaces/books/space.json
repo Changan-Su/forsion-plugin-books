@@ -1,6 +1,6 @@
 {
   "id": "books",
-  "name": { "zh": "书房", "en": "Books" },
+  "name": { "zh": "阅读", "en": "Reading" },
   "icon": "book-open",
   "iconFile": "icon.png",
   "version": "0.1.0",

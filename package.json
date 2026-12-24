@@ -2,7 +2,7 @@
   "name": "forsion-plugin-books",
   "private": true,
   "version": "0.1.0",
-  "description": "书房 / Books：Forsion 的 EPUB、TXT 阅读插件（构建源，产物 main.js 已提交）",
+  "description": "电子书阅读 / Ebook Reader：Forsion 的 EPUB、TXT 阅读插件（构建源，产物 main.js 已提交）",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

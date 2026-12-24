@@ -1,5 +1,5 @@
 const S = {
-  shelf: ['书架', 'Shelf'], books: ['书房', 'Books'], toc: ['目录', 'Contents'], marks: ['划线', 'Highlights'],
+  shelf: ['书架', 'Shelf'], books: ['阅读', 'Reading'], toc: ['目录', 'Contents'], marks: ['划线', 'Highlights'],
   continue: ['接着读', 'Continue reading'], all: ['全部', 'All'], want: ['想读', 'Want to read'], reading: ['在读', 'Reading'], done: ['读完', 'Finished'],
   sortRecent: ['最近读过', 'Recently read'], sortAdded: ['最近加入', 'Recently added'], sortTitle: ['书名', 'Title'], sortBy: ['排序', 'Sort by'],
   add: ['加书', 'Add books'], search: ['搜索', 'Search'], searchShelf: ['搜书名和作者', 'Search titles and authors'],
@@ -29,12 +29,12 @@ const S = {
   noMarks: ['还没有划线', 'No highlights yet'], noMarksLine: ['读书时选中一段文字，就能划线或写想法', 'Select text while reading to highlight it or add a thought'],
   noBook: ['打开一本书，目录会显示在这里', 'Open a book to see its contents here'], noBookMarks: ['打开一本书，划线会显示在这里', 'Open a book to see its highlights here'], noToc: ['这本书没有目录', 'This book has no table of contents'],
   finish: ['读完这本了吗？', 'Finished this book?'], markDone: ['标成读完', 'Mark as finished'], notYet: ['还没有', 'Not yet'],
-  recBad: ['这本书的划线记录读不出来。为了不盖掉原来的，先不能划线。', 'This book’s highlights can’t be read. Highlighting is off so nothing gets overwritten.'], recNewer: ['这本书的划线记录是更新版本的「书房」写的，先更新插件再划线。', 'These highlights were saved by a newer version of Books. Update the plugin to highlight.'],
+  recBad: ['这本书的划线记录读不出来。为了不盖掉原来的，先不能划线。', 'This book’s highlights can’t be read. Highlighting is off so nothing gets overwritten.'], recNewer: ['这本书的划线记录是更新版本的「电子书阅读」写的，先更新插件再划线。', 'These highlights were saved by a newer version of Ebook Reader. Update the plugin to highlight.'],
   markFail: ['划线没存下来，请再试一次。', 'The highlight wasn’t saved. Please try again.'], noteFail: ['划线已经记下，但暂时写不进笔记，下次打开这本书会再写。', 'The highlight is saved, but the note couldn’t be written. It will be added next time you open this book.'],
   noteGone: ['找不到《{t}》的笔记，划线先记在书里。', 'The note for “{t}” is missing. Highlights are kept with the book.'], noteNew: ['新建一篇', 'Create a new one'], noNote: ['第一次划线时会建一篇笔记', 'A note is created with your first highlight'],
   lostMark: ['书里找不到这段原文了', 'This passage is no longer in the book'], outTitle: ['在浏览器里打开这个链接？', 'Open this link in your browser?'], next: ['下一章', 'Next chapter'], prev: ['上一章', 'Previous chapter'],
   goBack: ['回到原处', 'Go back'], percent: ['{n}%', '{n}%'], chapterMarks: ['本章 {n}', 'This chapter ({n})'], bookMarks: ['全书 {n}', 'All ({n})'],
-  cmdOpen: ['书房：加书', 'Books: Add books'], needNewer: ['书房需要更新版本的 Forsion 桌面版。', 'Books needs a newer version of Forsion for desktop.'],
+  cmdOpen: ['阅读：加书', 'Reading: Add books'], needNewer: ['「电子书阅读」需要更新版本的 Forsion 桌面版。', 'Ebook Reader needs a newer version of Forsion for desktop.'],
 } as const
 export type Key = keyof typeof S
 export const locale = (): 'zh' | 'en' => ctx.getLocale?.() ?? 'zh'

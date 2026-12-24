@@ -1,10 +1,10 @@
-# 书房（Books）
+# 电子书阅读（Ebook Reader）
 
 在 Forsion 里管书、读书。支持 EPUB 和 TXT，PDF 放得上书架、点开交给 Better PDF（没装用内置阅读器）。
 
 ## 怎么用
 
-- **加书**：打开左侧的「书房」，点「加书」选文件，或把文件拖到书架上。书复制一份进智库里的插件工作文件夹（缺省 `Plugins/books/`），原文件不动。TXT 存成 `书名.book.txt`，智库里别的 `.txt` 不受影响。
+- **加书**：打开左侧的「阅读」，点「加书」选文件，或把文件拖到书架上。书复制一份进智库里的插件工作文件夹（缺省 `Plugins/books/`），原文件不动。TXT 存成 `书名.book.txt`，智库里别的 `.txt` 不受影响。
 - **读**：点封面打开。左右方向键、空格、点页面两侧翻页；「Aa」调字体、字号、行距、翻页或滚动、底色；「专注」收起两侧，窗口够宽时摊开两页，Esc 退出。
 - **划线**：选中文字挑颜色或写想法，也可以问 Tangu、翻译、朗读。第一次划线时为这本书建一篇笔记，之后的加在对应章节末尾。
 - **移走**：缺省只从书架上拿掉，文件和笔记都留着，在书架底部能放回来。选「连文件删除」时书进废纸篓，笔记仍然留着。
@@ -74,9 +74,9 @@ sh install.sh dev                    # 装进 ~/.forsion-dev
 
 ## English
 
-Books keeps EPUB, TXT and PDF files on a shelf and opens EPUB and TXT for reading inside Forsion. PDFs open in Better PDF, or the built-in viewer.
+Ebook Reader keeps EPUB, TXT and PDF files on a shelf and opens EPUB and TXT for reading inside Forsion. PDFs open in Better PDF, or the built-in viewer.
 
-- **Add**: open Books on the left and choose Add books, or drop files on the shelf. A copy goes into the plugin's folder in your vault (`Plugins/books/` by default).
+- **Add**: open Reading on the left and choose Add books, or drop files on the shelf. A copy goes into the plugin's folder in your vault (`Plugins/books/` by default).
 - **Read**: arrow keys, Space, or a click near either edge turns the page. Aa changes font, size, line spacing, paging and background. Focus hides both sides and shows two pages when the window is wide enough.
 - **Highlight**: select text and pick a color or write a thought. The first highlight creates a note for the book; later ones are added at the end of their chapter. What you write in the note is never changed.
 - **Remove**: takes the book off the shelf and keeps the file and note, unless you choose to delete the file too.

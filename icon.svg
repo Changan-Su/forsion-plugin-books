@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256" role="img" aria-labelledby="title">
-  <title id="title">书房 Books</title>
+  <title id="title">电子书阅读 Ebook Reader</title>
   <defs><linearGradient id="tile" x1="28" y1="12" x2="222" y2="252" gradientUnits="userSpaceOnUse"><stop stop-color="#3d5a4f"/><stop offset="1" stop-color="#253a33"/></linearGradient></defs>
   <rect x="4" y="4" width="248" height="248" rx="58" fill="url(#tile)"/>
   <path d="M128 76c-18-14-44-18-74-16a8 8 0 0 0-8 8v110a8 8 0 0 0 8 8c30-2 56 2 74 16z" fill="#f4eee2"/>

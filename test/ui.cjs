@@ -71,7 +71,7 @@ const pdf = () => { const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Page
       ok('连续打字期间追加三条都写成了', res.every((r) => r.ok && r.wrote), res); ok('盘上：打的字和三条都在', [keys + keys, '> 旧', '> 划线一', '> 划线二', '> 划线三', '我的话'].every((x) => disk.includes(x)), disk); ok('编辑器里也都在', [keys + keys, '划线一', '划线二', '划线三'].every((x) => shown.includes(x)), shown); throw DONE
     }
     if (MODE === 'pdf') {
-      ok('左侧有「书房」', await s.enterSpace('books')); await add([book, put('植物名实图考.pdf', pdf())]); await until(async () => await win.locator('.bk-book').count() === 2)
+      ok('左侧有「阅读」', await s.enterSpace('books')); await add([book, put('植物名实图考.pdf', pdf())]); await until(async () => await win.locator('.bk-book').count() === 2)
       await win.locator('.bk-book', { hasText: '朝花夕拾' }).click(); await win.waitForSelector('.bk-num'); await win.keyboard.press('ArrowRight'); await s.sleep(600)
       const sides = () => win.evaluate(() => ({ rows: document.querySelectorAll('.bk-row').length, notes: /还没有划线/.test(document.body.innerText), tabs: [...document.querySelectorAll('.dv-tab')].map((x) => x.textContent).filter(Boolean) })), before = await sides()
       await shelfTab(); const card = win.locator('.bk-book', { hasText: '植物名实图考' }); await card.click()
@@ -103,7 +103,7 @@ const pdf = () => { const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Page
       const body = (n) => Array.from({ length: n }, (_, i) => `<p id="e${i + 1}">${i + 1}. When I wrote the following pages, or rather the bulk of them, I lived alone, in the woods, a mile from any neighbor, in a house which I had built myself.</p>`).join('')
       const eng = (title, author) => put(title + '.epub', makeEpub({ title, author, lang: 'en', chapters: [{ title: 'Economy', body: `<h1>Economy</h1>${body(30)}` }, { title: 'Where I Lived, and What I Lived For', body: `<h1>Where I Lived, and What I Lived For</h1>${body(30)}` }] }))
       const list = [eng('Walden', 'Henry David Thoreau'), eng('Emma', 'Jane Austen'), eng('The Life and Strange Surprizing Adventures of Robinson Crusoe', 'Daniel Defoe')]
-      ok('左侧有「Books」', await s.enterSpace('books')); await until(() => win.locator('.bk-empty').count()); await s.shot('en-empty'); await scan('空书架')
+      ok('左侧有「Reading」', await s.enterSpace('books')); await until(() => win.locator('.bk-empty').count()); await s.shot('en-empty'); await scan('空书架')
       const [c] = await Promise.all([win.waitForEvent('filechooser'), win.getByRole('button', { name: 'Add books' }).first().click()]); await c.setFiles(list); await until(async () => await win.locator('.bk-book').count() === 3); await s.sleep(500); await scan('加完书的书架')
       await win.locator('.bk-book', { hasText: 'Emma' }).click({ button: 'right' }); await s.sleep(400); await scan('书的右键菜单'); await s.shot('en-menu', { park: false }); await win.getByText('Remove…', { exact: true }).click(); await s.sleep(500); await scan('移走对话框'); await s.shot('en-remove', { park: false }); await win.getByRole('button', { name: 'Cancel' }).click()
       await win.locator('.bk-book', { hasText: 'Walden' }).click(); await win.waitForSelector('.bk-num'); await s.sleep(900); await scan('阅读页，还没划线'); await win.keyboard.press('ArrowRight'); await s.sleep(300)
@@ -114,7 +114,7 @@ const pdf = () => { const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Page
       await win.locator('.bk-rbar').getByRole('button', { name: 'Focus' }).click(); await s.sleep(600); await scan('专注'); await win.keyboard.press('Escape'); await s.sleep(300)
       await win.locator('.dv-tab', { hasText: 'Shelf' }).first().click(); await s.sleep(500); await scan('书架，有接着读'); await s.shot('en-shelf'); await win.locator('.bk-note').first().click(); ok('停在书架上点划线卡片，回到书里那一处', await until(() => win.evaluate(() => { const f = document.querySelector('.bk-frame:not(.bk-quiet)'); return f?.clientWidth > 0 && [...f.contentWindow.CSS.highlights.values()].some((h) => [...h].some((r) => { const b = r.getBoundingClientRect(); return b.width > 0 && b.left >= -2 && b.left < f.clientWidth })) }))); ok('没有页面报错', !s.errors.length, s.errors.slice(0, 3)); throw DONE
     }
-    ok('左侧有「书房」', await s.enterSpace('books'))
+    ok('左侧有「阅读」', await s.enterSpace('books'))
     ok('空书架只有一句话和「加书」', await until(() => win.locator('.bk-empty').count()), await win.locator('.bk-empty').innerText()); await s.shot('ui-empty')
     await add([book]); ok('选文件加书：封面出现', await until(() => win.locator('.bk-book', { hasText: '朝花夕拾' }).count()))
     ok('复制进智库，原文件还在', fs.existsSync(P('朝花夕拾.epub')) && fs.existsSync(book))
