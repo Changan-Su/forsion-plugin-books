@@ -2,7 +2,7 @@
 
 `main.js` bundles the libraries below. Their license texts are reproduced here because the build strips license comments.
 
-## pdf.js (pdfjs-dist 5.7.284) — Apache-2.0
+## pdf.js (pdfjs-dist 6.2.108) — Apache-2.0
 
 Copyright Mozilla Foundation. Licensed under the Apache License, Version 2.0; the full text is the same as this repository's [LICENSE](./LICENSE). Source: https://github.com/mozilla/pdf.js
 

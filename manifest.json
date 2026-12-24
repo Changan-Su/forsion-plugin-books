@@ -8,8 +8,8 @@
   "isDesktopOnly": true,
   "main": "main.js",
   "fileExtensions": [".epub", ".book.txt"],
-  "description": "把 EPUB、TXT 和 PDF 放上书架，在 Forsion 里翻页读，下次打开回到上次读到的那一段。划线和想法按章节追加进这本书的笔记，你在笔记里写的字不会被改动。",
-  "descriptionEn": "Keep EPUB, TXT and PDF books on a shelf and read them in Forsion, picking up at the paragraph where you stopped. Highlights and thoughts are added by chapter to the book's note, and what you write there is never changed.",
+  "description": "把 EPUB 和 TXT 电子书放上书架，在 Forsion 里翻页读，下次打开回到上次读到的那一段。划线和想法按章节追加进这本书的笔记，你写的字不会被改动。PDF 也能放上书架，点开用 Better PDF 读，没装就用内置阅读器。不支持 MOBI 和加密的书。",
+  "descriptionEn": "Keep EPUB and TXT books on a shelf and read them in Forsion, picking up at the paragraph where you stopped. Highlights and thoughts are added by chapter to the book's note, and what you write there is never changed. PDFs can sit on the shelf too and open in Better PDF, or the built-in viewer. MOBI and encrypted books aren't supported.",
   "onboarding": {
     "intro": "把电脑里的书放上书架，在 Forsion 里读，划线和想法自动进笔记。",
     "steps": [
