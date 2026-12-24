@@ -43,9 +43,9 @@ EPUB 解析和分页是自己写的：epub.js 和 foliate-js 的内嵌页用 `bl
 
 位置记成「第几节 + 节内第几个字」，划线另存原文。书换了版本、对不上时按原文和前文在全书里找回，找不到就不画，划线和笔记都还在。
 
-## 动工前的验证
+## 验证
 
-2026-12-24，隔离的 Forsion 2.15.12 真窗口，界面缩放 110%。
+前五项在动工前做，后两项在成品上做。2026-12-24，隔离的 Forsion 2.15.12 真窗口，界面缩放 110%。
 
 | 验证 | 结果 |
 |---|---|
@@ -54,6 +54,8 @@ EPUB 解析和分页是自己写的：epub.js 和 foliate-js 的内嵌页用 `bl
 | 同步 | 用 Extend 的扫描函数跑过，没有用真账号实测。单文件上限见上。隐藏文件只在同步范围开了「隐藏文件」时上传：新建的绑定缺省开，早先建的缺省关 |
 | 大书 | 通过。67 MB、40 张大图的 EPUB：打开到首章 150 ms，换章 35–66 ms，翻页中位 8.4 ms、最慢 10.2 ms |
 | 边打字边追加 | 通过。笔记开着连续打字，期间追加 3 条，打的字和 3 条都在（`node test/ui.cjs type` 可重跑）。只验了现在的笔记编辑器；带旧格式标记的老笔记由旧编辑器整篇保存，没有验过，插件自己建的笔记不会是这种 |
+| PDF 交给 Better PDF | 通过。同时装着 Better PDF 0.1.17：从书架点开 PDF 由它打开，关掉后回到书架，左栏目录、右栏划线照旧。开着 PDF 时右栏由宿主切到 Tangu 对话，划线那一栏还在旁边的标签里（`node test/ui.cjs pdf`） |
+| 英文界面 | 通过。空书架、书架、阅读页、「Aa」、菜单、对话框都没有漏翻的中文；只有过长的书名和章节名会省略（`node test/ui.cjs en`） |
 
 ## 开发
 
@@ -61,7 +63,7 @@ EPUB 解析和分页是自己写的：epub.js 和 foliate-js 的内嵌页用 `bl
 npm install
 npm run check                        # 类型检查 + 打包 main.js + 单测
 node test/web.mjs [--shots]          # 快速台架：无界面 Chromium + 假宿主，约 7 秒
-node test/ui.cjs [main|look|note|type]  # 真界面台架：隔离的 Forsion，要先占 GUI 锁
+node test/ui.cjs [main|look|note|type|pdf|en]  # 真界面台架：隔离的 Forsion，要先占 GUI 锁
 npm run check:host                   # 和 Genesis 检出里的真类型核对 src/host.ts
 sh install.sh dev                    # 装进 ~/.forsion-dev
 ```

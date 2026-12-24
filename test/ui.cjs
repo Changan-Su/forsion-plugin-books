@@ -1,9 +1,10 @@
 /**
  * 真界面台架：隔离的 Forsion（临时 home + 临时智库）里装真的插件，用真鼠标走一遍
  * 加书 → 打开 → 翻页 → 划线 → 笔记里有这一条 → 重开回到原处。
- *   GENESIS_DESKTOP=<已构建的 desktop 检出> node test/ui.cjs [main|look|note|type]
+ *   GENESIS_DESKTOP=<已构建的 desktop 检出> node test/ui.cjs [main|look|note|type|pdf|en]
  * look 多拍暗色和另一套配色、多走一遍 PDF；note 只验笔记开着刚打完字就去划线，两边都在。
  * type 用插件自己的追加函数，在笔记里连续打字的同时追加三条。
+ * pdf 同时装上 Better PDF（同级目录的 forsion-plugin-pdf-reader），PDF 点开、关掉、再回书架；en 用英文界面走一遍，找漏翻的中文和被截断的字。
  * 截图写进 .raw/，每条结果同时写进 .raw/ui-<模式>.txt。要占 GUI 锁，在 Forsion 仓里用
  * .claude/skills/forsion-demo/scripts/locked-run.cjs 跑。
  */
@@ -36,6 +37,10 @@ const pdf = () => { const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Page
     const d = path.join(x.home, 'plugins/books'); fs.mkdirSync(d, { recursive: true })
     for (const f of ['manifest.json', 'main.js', 'icon.png']) fs.copyFileSync(path.join(REPO, f), path.join(d, f))
     fs.cpSync(path.join(REPO, 'spaces'), path.join(d, 'spaces'), { recursive: true })
+    if (MODE === 'pdf') {
+      const from = path.join(REPO, '../forsion-plugin-pdf-reader'), q = path.join(x.home, 'plugins/pdf-reader'); fs.mkdirSync(q, { recursive: true })
+      for (const f of ['manifest.json', 'main.js', 'icon.png']) fs.copyFileSync(path.join(from, f), path.join(q, f))
+    }
     if (MODE === 'type') {
       const q = path.join(x.home, 'plugins/books-type'); fs.mkdirSync(q, { recursive: true }); fs.writeFileSync(path.join(q, 'main.js'), probe)
       fs.writeFileSync(path.join(q, 'manifest.json'), JSON.stringify({ id: 'books-type', name: '打字台架', version: '0.0.1', apiVersion: 1, minAppVersion: '2.13.0', main: 'main.js', description: 'x' }))
@@ -43,7 +48,7 @@ const pdf = () => { const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Page
     }
   }
   const probe = MODE === 'type' && (await require('esbuild').build({ stdin: { contents: "import { writeEntry } from './src/note'; window.__append = (p, e) => writeEntry(ctx.app, p, e, ['甲', '乙']); window.__open = (p) => ctx.app.openNote(p)", resolveDir: REPO, loader: 'ts' }, bundle: true, format: 'iife', write: false })).outputFiles[0].text
-  const s = S = await open({ dir: REPO, tag: `books-${MODE}`, space: 'amadeus', beforeLaunch: seed, settle: 900 })
+  const s = S = await open({ dir: REPO, tag: `books-${MODE}`, space: 'amadeus', beforeLaunch: seed, settle: 900, ...(MODE === 'en' ? { storage: { tangu_locale: 'en' } } : {}) })
   const { win } = s, logs = []; win.setDefaultTimeout(8000); win.on('console', (m) => { if (/error|warning/.test(m.type())) logs.push(m.text().slice(0, 300)) })
   const cdp = await win.context().newCDPSession(win)
   const P = (n) => path.join(vault, 'Plugins/books', n)
@@ -55,6 +60,7 @@ const pdf = () => { const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Page
   const span = (id, a, b) => win.evaluate(`(() => { ${frame} const t = d.getElementById(${JSON.stringify(id)}).firstChild, at = (i) => { const r = d.createRange(); r.setStart(t, i); r.setEnd(t, i + 1); const x = r.getBoundingClientRect(); return [o.left + x.left * k, o.top + (x.top + x.height / 2) * k, x.width * k] }; const s = at(${a}), e = at(${b - 1}); return [s[0] + 1, s[1], e[0] + e[2] - 1, e[1]] })()`)
   const num = () => win.locator('.bk-num').innerText()
   const shelfTab = () => win.locator('.dv-tab', { hasText: '书架' }).first().click()
+  await until(() => win.evaluate(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return !!e?.closest('#root') }), 10000) // 启动画面退场
   try {
     if (MODE === 'type') {
       const N = 'Plugins/books/笔记.md', keys = 'abcdefghijklmnopqrstuvwxyz0123456789'; await until(() => win.evaluate(() => !!window.__open)); await win.evaluate((n) => window.__open(n), N)
@@ -63,6 +69,50 @@ const pdf = () => { const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Page
       for (const q of ['划线一', '划线二', '划线三']) { await s.sleep(700); res.push(await win.evaluate(([n, q]) => window.__append(n, { chapter: '甲', quote: q }), [N, q])) }
       await typing; await s.sleep(2500); const disk = fs.readFileSync(P('笔记.md'), 'utf8'), shown = await ed.innerText()
       ok('连续打字期间追加三条都写成了', res.every((r) => r.ok && r.wrote), res); ok('盘上：打的字和三条都在', [keys + keys, '> 旧', '> 划线一', '> 划线二', '> 划线三', '我的话'].every((x) => disk.includes(x)), disk); ok('编辑器里也都在', [keys + keys, '划线一', '划线二', '划线三'].every((x) => shown.includes(x)), shown); throw DONE
+    }
+    if (MODE === 'pdf') {
+      ok('左侧有「书房」', await s.enterSpace('books')); await add([book, put('植物名实图考.pdf', pdf())]); await until(async () => await win.locator('.bk-book').count() === 2)
+      await win.locator('.bk-book', { hasText: '朝花夕拾' }).click(); await win.waitForSelector('.bk-num'); await win.keyboard.press('ArrowRight'); await s.sleep(600)
+      const sides = () => win.evaluate(() => ({ rows: document.querySelectorAll('.bk-row').length, notes: /还没有划线/.test(document.body.innerText), tabs: [...document.querySelectorAll('.dv-tab')].map((x) => x.textContent).filter(Boolean) })), before = await sides()
+      await shelfTab(); const card = win.locator('.bk-book', { hasText: '植物名实图考' }); await card.click()
+      ok('PDF 由 Better PDF 打开', await until(() => win.locator('.pr-root canvas').count(), 15000), await win.evaluate(() => [...document.querySelectorAll('.pr-root')].map((x) => x.className))); await s.sleep(900); await s.shot('ui-betterpdf')
+      ok('开着 PDF 时左栏还是书的目录', (await sides()).rows === before.rows, await sides()) // 右栏由宿主切到对话，划线那一栏还在旁边
+      say('NOTE  把窗口撑高的：' + JSON.stringify(await win.evaluate(() => { const r = document.documentElement; return { sh: r.scrollHeight, ch: r.clientHeight, body: [document.body.scrollHeight, document.body.clientHeight], tall: [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().bottom > innerHeight + 4 && !e.closest('.pr-root, .dv-shell, #root')).map((e) => e.tagName + '#' + e.id + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().bottom)).slice(0, 8) } })))
+      const tab = win.locator('.dv-tab', { hasText: '植物名实图考' }).first(); await tab.hover(); await tab.locator('button, .dv-default-tab-action, [aria-label*="关闭"]').first().click()
+      ok('关掉 PDF 标签', await until(async () => await win.locator('.pr-root').count() === 0)); await shelfTab(); await win.locator('.bk-shelf').waitFor(); await s.sleep(400); const after = await sides()
+      ok('回到书架，两栏照旧', after.rows === 3 && after.notes === before.notes && await win.locator('.bk-book').count() === 2, after); await s.shot('ui-afterpdf')
+      await win.locator('.bk-row', { hasText: '父亲的病' }).click(); ok('点左栏目录回到书里那一章', await until(async () => (await seen()).some((x) => x?.startsWith('父')))); ok('没有页面报错', !s.errors.length, s.errors.slice(0, 3)); throw DONE
+    }
+    if (MODE === 'en') {
+      // 书名和正文全是英文，界面上出现的任何汉字都是漏翻。截断 = 单行裁掉的字；书名和作者允许省略号，单独列出来看。
+      const scan = async (where) => {
+        const x = await win.evaluate(() => {
+          const roots = [...document.querySelectorAll('.bk, .bk-side, .bk-notes, .ui-popover, .ctx-menu, [role=menu], [role=dialog], [data-testid="selection-bar"], .toast, [class*="toast"], .empty-state, .dv-tab')], han = new Set(), cut = new Set()
+          for (const root of roots) for (const e of [root, ...root.querySelectorAll('*')]) {
+            const box = e.getBoundingClientRect(); if (!box.width || !box.height || e.tagName === 'IFRAME') continue
+            const own = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('').trim()
+            for (const s of [own, e.getAttribute('title'), e.getAttribute('aria-label'), e.getAttribute('placeholder')]) if (s && /[\u3400-\u9fff]/.test(s)) han.add(s)
+            if ((own || e.tagName === 'INPUT') && getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) cut.add((e.className || e.tagName) + ': ' + (own || e.placeholder))
+          }
+          const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }), rgb = (c) => { g.clearRect(0, 0, 1, 1); g.fillStyle = c; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data] }
+          const lum = (c) => c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0), dim = []
+          for (const b of document.querySelectorAll('.bk .btn, .empty-state button')) { const s = getComputedStyle(b), bg = rgb(s.backgroundColor); if (bg[3] < 250 || !b.innerText.trim() || b.disabled) continue; const [x, y] = [lum(rgb(s.color)), lum(bg)].sort((m, n) => n - m), k = (x + 0.05) / (y + 0.05); if (k < 4.5) dim.push(b.innerText.trim() + ' ' + k.toFixed(1)) }
+          return { han: [...han], cut: [...cut], dim }
+        }); ok(`${where}：没有漏翻的中文`, !x.han.length, x.han); ok(`${where}：按钮上的字看得清`, !x.dim.length, x.dim); say(`NOTE  ${where} 被省略的：${JSON.stringify(x.cut)}`)
+      }
+      const body = (n) => Array.from({ length: n }, (_, i) => `<p id="e${i + 1}">${i + 1}. When I wrote the following pages, or rather the bulk of them, I lived alone, in the woods, a mile from any neighbor, in a house which I had built myself.</p>`).join('')
+      const eng = (title, author) => put(title + '.epub', makeEpub({ title, author, lang: 'en', chapters: [{ title: 'Economy', body: `<h1>Economy</h1>${body(30)}` }, { title: 'Where I Lived, and What I Lived For', body: `<h1>Where I Lived, and What I Lived For</h1>${body(30)}` }] }))
+      const list = [eng('Walden', 'Henry David Thoreau'), eng('Emma', 'Jane Austen'), eng('The Life and Strange Surprizing Adventures of Robinson Crusoe', 'Daniel Defoe')]
+      ok('左侧有「Books」', await s.enterSpace('books')); await until(() => win.locator('.bk-empty').count()); await s.shot('en-empty'); await scan('空书架')
+      const [c] = await Promise.all([win.waitForEvent('filechooser'), win.getByRole('button', { name: 'Add books' }).first().click()]); await c.setFiles(list); await until(async () => await win.locator('.bk-book').count() === 3); await s.sleep(500); await scan('加完书的书架')
+      await win.locator('.bk-book', { hasText: 'Emma' }).click({ button: 'right' }); await s.sleep(400); await scan('书的右键菜单'); await s.shot('en-menu', { park: false }); await win.getByText('Remove…', { exact: true }).click(); await s.sleep(500); await scan('移走对话框'); await s.shot('en-remove', { park: false }); await win.getByRole('button', { name: 'Cancel' }).click()
+      await win.locator('.bk-book', { hasText: 'Walden' }).click(); await win.waitForSelector('.bk-num'); await s.sleep(900); await scan('阅读页，还没划线'); await win.keyboard.press('ArrowRight'); await s.sleep(300)
+      const id = await win.evaluate(`(() => { ${frame} for (const p of d.querySelectorAll('p')) { const r = p.getClientRects()[0]; if (r && r.left >= -2 && r.left < f.clientWidth && r.top > 120) return p.id } })()`)
+      await mouse(...await span(id, 4, 30)); await s.sleep(500); await scan('划线条'); await s.shot('en-select', { park: false }); await win.getByRole('button', { name: /yellow/i }).first().click(); ok('划线进了笔记', await until(() => fs.readFileSync(P('Walden.md'), 'utf8').includes('> '))); await s.sleep(400); await scan('阅读页，有划线'); await s.shot('en-read')
+      await win.locator('.bk-aa').click(); await until(() => win.locator('.bk-look:visible').count(), 3000); await s.sleep(300); await scan('Aa'); await s.shot('en-aa', { park: false }); await win.keyboard.press('Escape')
+      await win.getByRole('button', { name: 'More', exact: true }).first().click(); await s.sleep(400); await scan('更多菜单'); await win.keyboard.press('Escape')
+      await win.locator('.bk-rbar').getByRole('button', { name: 'Focus' }).click(); await s.sleep(600); await scan('专注'); await win.keyboard.press('Escape'); await s.sleep(300)
+      await win.locator('.dv-tab', { hasText: 'Shelf' }).first().click(); await s.sleep(500); await scan('书架，有接着读'); await s.shot('en-shelf'); await win.locator('.bk-note').first().click(); ok('停在书架上点划线卡片，回到书里那一处', await until(() => win.evaluate(() => { const f = document.querySelector('.bk-frame:not(.bk-quiet)'); return f?.clientWidth > 0 && [...f.contentWindow.CSS.highlights.values()].some((h) => [...h].some((r) => { const b = r.getBoundingClientRect(); return b.width > 0 && b.left >= -2 && b.left < f.clientWidth })) }))); ok('没有页面报错', !s.errors.length, s.errors.slice(0, 3)); throw DONE
     }
     ok('左侧有「书房」', await s.enterSpace('books'))
     ok('空书架只有一句话和「加书」', await until(() => win.locator('.bk-empty').count()), await win.locator('.bk-empty').innerText()); await s.shot('ui-empty')

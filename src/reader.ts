@@ -174,8 +174,14 @@ export class Reader {
     if (this.page) { this.back.push({ section: this.page.section, offset: this.anchor }); if (this.back.length > 20) this.back.shift() }
     await this.go(section, to)
   }
+  /** 书的标签页不在前面（用户停在书架上点了左右栏）：先切过来，等它有了大小再翻，不然量不出页。 */
+  private async front(): Promise<void> {
+    if (this.stage.clientWidth) return
+    ctx.app.openFile(this.path)
+    for (let i = 0; i < 40 && !this.dead && !this.stage.clientWidth; i++) await new Promise((done) => setTimeout(done, 25))
+  }
   /** 点目录：换个地方接着读，不算中途跳走，所以不出「回到原处」。焦点回到书上，接着按方向键就能翻。 */
-  async visit(section: number, to: number | { id: string } = 0): Promise<void> { this.back = []; await this.go(section, to); this.root.focus({ preventScroll: true }) }
+  async visit(section: number, to: number | { id: string } = 0): Promise<void> { await this.front(); this.back = []; await this.go(section, to); this.root.focus({ preventScroll: true }) }
   flip(d: 1 | -1): void {
     const p = this.page, b = this.book
     if (!p?.doc || !b) return
@@ -421,6 +427,7 @@ export class Reader {
     void this.toMark(m)
   }
   private async toMark(m: Mark): Promise<void> {
+    await this.front()
     await this.rehome(m)
     const s = this.sectionOf(m)
     if (s < 0) { ctx.notify?.(t('lostMark'), { level: 'info', key: 'lost' }); return }

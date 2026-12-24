@@ -5,7 +5,7 @@ const S = {
   add: ['加书', 'Add books'], search: ['搜索', 'Search'], searchShelf: ['搜书名和作者', 'Search titles and authors'],
   emptyTitle: ['书架还是空的', 'Your shelf is empty'], emptyLine: ['把 EPUB、TXT 或 PDF 拖进来，就能在这里读', 'Drop in an EPUB, TXT or PDF to read it here'],
   noMatch: ['没有符合的书', 'No matching books'], nMarks: ['{n} 条划线', '{n} highlights'], nMark1: ['1 条划线', '1 highlight'],
-  open: ['打开', 'Open'], openNote: ['打开笔记', 'Open note'], reveal: ['在文件夹中显示', 'Show in folder'], remove: ['从书架移走…', 'Remove from shelf…'], status: ['状态', 'Status'],
+  open: ['打开', 'Open'], openNote: ['打开笔记', 'Open note'], reveal: ['在文件夹中显示', 'Show in folder'], remove: ['从书架移走…', 'Remove…'], status: ['状态', 'Status'],
   removeTitle: ['从书架移走《{t}》？', 'Remove “{t}” from the shelf?'], removeBody: ['只从书架拿掉的话，书的文件、划线和笔记都留着。连文件一起删，书进回收站，划线记录和笔记仍然留着。', 'Taking it off the shelf keeps the file, highlights and note. Deleting the file moves the book to the recycle bin; the highlights and note stay.'],
   removeOnly: ['只从书架拿掉', 'Take off the shelf'], removeFile: ['连文件一起删', 'Delete the file too'], cancel: ['取消', 'Cancel'],
   offShelf: ['已拿掉 {n} 本', '{n} taken off the shelf'], putBack: ['放回书架', 'Put back'],
@@ -33,7 +33,7 @@ const S = {
   markFail: ['划线没存下来，请再试一次。', 'The highlight wasn’t saved. Please try again.'], noteFail: ['划线已经记下，但暂时写不进笔记，下次打开这本书会再写。', 'The highlight is saved, but the note couldn’t be written. It will be added next time you open this book.'],
   noteGone: ['找不到《{t}》的笔记，划线先记在书里。', 'The note for “{t}” is missing. Highlights are kept with the book.'], noteNew: ['新建一篇', 'Create a new one'], noNote: ['第一次划线时会建一篇笔记', 'A note is created with your first highlight'],
   lostMark: ['书里找不到这段原文了', 'This passage is no longer in the book'], outTitle: ['在浏览器里打开这个链接？', 'Open this link in your browser?'], next: ['下一章', 'Next chapter'], prev: ['上一章', 'Previous chapter'],
-  goBack: ['回到原处', 'Go back'], percent: ['{n}%', '{n}%'], chapterMarks: ['本章 {n}', 'Chapter {n}'], bookMarks: ['全书 {n}', 'Book {n}'],
+  goBack: ['回到原处', 'Go back'], percent: ['{n}%', '{n}%'], chapterMarks: ['本章 {n}', 'This chapter ({n})'], bookMarks: ['全书 {n}', 'All ({n})'],
   cmdOpen: ['书房：加书', 'Books: Add books'], needNewer: ['书房需要更新版本的 Forsion 桌面版。', 'Books needs a newer version of Forsion for desktop.'],
 } as const
 export type Key = keyof typeof S
